@@ -5,7 +5,7 @@ using Meitou.Simulation;
 
 namespace Hemopepsia.Meitou;
 
-/// <summary>Code-mod entry point and temporary spike scaffolding.</summary>
+/// <summary>Code-mod entry point: data changes, world system, UI and patches.</summary>
 public sealed class HemopepsiaMod : IMod, IModDataPhase
 {
     public void EditData(ModDataContext context)
@@ -14,30 +14,40 @@ public sealed class HemopepsiaMod : IMod, IModDataPhase
 
     public void EditLateData(ModDataContext context)
     {
-        VampireRaceSpike.EditLateData(context);
+        VampireRaceCatalog.CreateInLateData(context);
     }
 
     public void Initialize(ModContext context)
     {
         context.Harmony.PatchAll(typeof(HemopepsiaMod).Assembly);
-        context.AddJobType(FeedSpikeSystem.Row, "Hemopepsia spike feeding");
-        context.AddSystem(ModIdentity.Id, _ => new FeedSpikeSystem(), SystemAnchor.End);
+        context.AddJobType(VampireFeedSystem.Row, "Feed");
+        context.AddSystem(
+            ModIdentity.Id,
+            _ => new VampireFeedSystem(context.Data, context.RngPurpose),
+            SystemAnchor.End);
+        context.AddUi(new VampireUiExtension());
+        context.AddFrame(
+            frame =>
+            {
+                VampireUiCache.Snapshot = frame.Snapshot;
+                VampireUiCache.ContextMenu = frame.Ui.ContextMenuWindow;
+            });
 
         GameDatabase data = context.Data;
         context.AddConsoleCommand(
-            "hemo-spike-race",
-            "hemo-spike-race",
-            "Show whether the Spike 1 cloned vampire race exists and is editor-playable.",
-            _ => SpikeCommands.RaceReport(data));
+            "hemo-debug-race",
+            "hemo-debug-race",
+            "Show the vampire race clones present in the merged data.",
+            _ => HemopepsiaCommands.Races(data));
         context.AddConsoleCommand(
-            "hemo-spike-feed",
-            "hemo-spike-feed <c:slot.generation>",
-            "Start the Spike 2 feeding task from the selected character on one target.",
-            SpikeCommands.Feed);
+            "hemo-debug-feed",
+            "hemo-debug-feed <c:slot.generation>",
+            "Start the Feed task from the selected character on one target.",
+            HemopepsiaCommands.StartFeed);
         context.AddConsoleCommand(
-            "hemo-spike-status",
-            "hemo-spike-status",
-            "Show the latest Spike 2 feeding evidence and the Spike 3 prompt creation state.",
-            SpikeCommands.Status);
+            "hemo-debug-status",
+            "hemo-debug-status",
+            "Show feeding and explicit-vampire-creation state for in-game verification.",
+            HemopepsiaCommands.Status);
     }
 }

@@ -1,25 +1,27 @@
 # Hemopepsia — Developer Status
 
 > **Snapshot:** 2026-12-26
-> **Phase:** Phase 0 de-risking spikes implemented and verified headlessly.
+> **Phase:** full implementation in code; build, unit and headless-load checks green; in-game verification pending.
 
 ## Current state
 
 - Workspace root: `C:\Projects\Hemopepsia`; local Git repository (`main`), no
   remote configured yet.
 - Code mod pinned to Meitou **0.51.0** (`Meitou.References` 0.51.0,
-  `gameVersion >=0.51.0 <0.52.0`, `apiVersion` 11 for the spike surfaces used).
+  `gameVersion >=0.51.0 <0.52.0`, `apiVersion` 11).
 - The shared per-user SDK is `%LOCALAPPDATA%\Meitou\shared\dotnet\dotnet.exe`;
   the shared Meitou v0.51.0 docs snapshot (116 files) is at
   `%LOCALAPPDATA%\Meitou\shared\docs\v0.51.0\`.
-- `HemopepsiaMod` implements `IMod` and `IModDataPhase`. The current build
-  contains the three Phase 0 spikes: one cloned race, a probe feeding task
-  with vanilla blood drain, and a shared new-game vampire prompt with editor
-  observation. These are temporary diagnostic scaffolding, not the finished
-  feature set. The original no-op `HemopepsiaSystem` remains unused.
-- Spike-only local console commands: `hemo-spike-race`, `hemo-spike-feed` and
-  `hemo-spike-status`. Headless evidence transcripts are under the git-ignored
-  local `artifacts/spikes/` folder.
+- `HemopepsiaMod` implements `IMod` and `IModDataPhase`. The production code
+  implements all planning phases: organic vampire race clones, the shared
+  start prompt with a creation-only clone allowlist, skin-tone locking, food
+  lockout, the full Feed task, and standard Assault reporting.
+- The old Phase 0 probe classes and no-op `HemopepsiaSystem` were removed.
+  Local verification commands are now `hemo-debug-race`, `hemo-debug-feed`
+  and `hemo-debug-status`. The original probe transcripts remain under the
+  git-ignored `artifacts/spikes/` folder.
+- No full in-game behavioural verification has been run yet. Build, unit tests
+  and a headless `meitou-tools mod-check` are the current evidence.
 - `DESIGN.md` records the feasibility assessment and working design for
   `Hemo Wishlist.txt`; all product clarifications received in planning are
   recorded and no product questions remain open.
@@ -156,10 +158,52 @@ three headless game evidence runs completed without mod faults. The temporary
 save was copied to the ignored local artifact folder and removed from the
 user's save list. No other mod folder or persistent user save was reused.
 
+## D7 — Full implementation in code
+
+Replaced the Phase 0 probes with the production implementation:
+
+- **Data and rules:** `VampireRaceCatalog` clones every available playable,
+  organic (not `is robot`) race in `EditLateData`, keeps original records and
+  adds each clone to its original race groups. Clone ids use the
+  `hemopepsia.vampire.` prefix; names get the ` Vampire` suffix. Pure helpers
+  cover identity, target policy and blood/hunger maths in `Hemopepsia.Core`.
+- **Creation:** the title Yes/No prompt now sets a pending flag consumed only
+  by a new-game creation world. It supplies the player faction's creation
+  race allowlist with the clones and activates a visibility filter for that
+  session. Outside explicit creation, clones are removed from the playable
+  race list; the creation editor returns only clones. The state clears when
+  creation ends or a save loads.
+- **Skin tone:** vampire drafts clamp their `Skin Tone` colour control to the
+  existing colour with the highest luminance, across creation and later
+  editor edits. The lock is applied to the Set/Randomise/Reset/SetRace/
+  SetFemale/Import paths, the live editor session and final sanitized looks.
+- **Food:** Harmony gates `FeedSystem.CanEat`, the direct `Eat` path and
+  `EatsLimbs` for vampire races, so food gives them no hunger.
+- **Feed:** right-click `Feed` is a mod UI extension backed by a command and
+  an owned task. It walks with the movement handler, applies the same Kidnap
+  availability/chance rules (including the failed-kidnap reaction and sleeper
+  wake path), uses computed vanilla blood capacity for the 20-second
+  full-to-lethal drain, adds the equal normalized hunger gain, continues at a
+  full bar, stops at Stop/End or the lethal blood boundary, and keeps feeding
+  state tied to task lifetime.
+- **Crime:** feeding refreshes the standard pending Assault and invokes the
+  normal Assault/witness route for living, animal and dead organic targets.
+
+Removed the old spike classes and unused no-op system; renamed the local
+verification commands to `hemo-debug-race`, `hemo-debug-feed` and
+`hemo-debug-status`. No persisted state shape was added (active feeding is
+transient; the cloned race id is the persistent vampire marker).
+
+Verification: solution builds clean (0 warnings, 0 errors), **15/15 tests**
+pass, and headless `meitou-tools mod-check` on Opportunix for 120 ticks passes.
+Per the agreed sequencing, this round leaves full in-game verification and
+bugfixing for the next pass.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-26 | **D7 — Full implementation in code.** Added full race cloning/visibility and creation flow, skin-tone lock, food lockout, Feed task/menu/chance/blood-hunger/death/crime logic, pure rules and tests; removed spike probes. Build, 15/15 tests and headless mod-check green; in-game verification pending. |
 | 2026-12-26 | **D6 — Phase 0 de-risking spikes.** Added one cloned race with editor/save-load evidence, a task-based blood-drain/death/Stop probe, and the shared title Yes/No prompt with both-mode creation observation; added pure feeding maths plus tests and raised the manifest to API 11. Temporary spike scaffolding, not the finished feature set. |
 | 2026-12-26 | **D5 — Clone visibility and continued feeding clarifications.** `DESIGN.md` now restricts vampire clones to explicit vampire creation and allows feeding to continue at a full hunger bar with no further vampire effect and unchanged target blood loss. Closed the remaining planning questions. Documentation only. |
 | 2026-12-26 | **D4 — Revised wishlist alignment.** Reconciled `DESIGN.md` with the manually edited wishlist: both-mode start prompt, skin-tone lock, organic/dead/animal feed rules, 20-second normalized drain and lethal depletion, failed-kidnap route, standard living/dead Assault reporting; narrowed open details to two choices. Documentation only. |

@@ -28,5 +28,19 @@ public sealed class VampireFeedingRulesTests
 
         Assert.Equal(3.0, hungerGained, 9);
         Assert.Equal(0.15, VampireFeedingRules.HungerGainPerTick(3.0, 1.0), 9);
+        Assert.Equal(0.15f, VampireFeedingRules.AddHunger(0f, 1.0), 6);
+        Assert.Equal(3f, VampireFeedingRules.AddHunger(2.95f, 1.0));
+        Assert.Equal(3f, VampireFeedingRules.AddHunger(3f, 1.0));
+    }
+
+    [Fact]
+    public void BloodRemainsAvailableUntilTheLethalBoundary()
+    {
+        Assert.True(VampireFeedingRules.HasBloodRemaining(100, 100));
+        Assert.True(VampireFeedingRules.HasBloodRemaining(0, 100));
+        Assert.True(VampireFeedingRules.HasBloodRemaining(-99.99, 100));
+        Assert.False(VampireFeedingRules.HasBloodRemaining(-100, 100));
+        Assert.False(VampireFeedingRules.HasBloodRemaining(-100.01, 100));
+        Assert.False(VampireFeedingRules.HasBloodRemaining(1, 0));
     }
 }

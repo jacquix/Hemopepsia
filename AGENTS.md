@@ -57,8 +57,8 @@ Meitou launcher / `mods.cfg` like any other mod.
   `%LOCALAPPDATA%\Meitou\shared\docs\v0.51.0\` (116 files, including
   `modding.md`, the code-mod API reference).
 - `Hemo Wishlist.txt` is the desired functionality; `DESIGN.md` records the
-  feasibility assessment and open design decisions. Read both before starting
-  a wishlist feature.
+  feasibility assessment, design decisions and implementation status. Read
+  both before changing gameplay behaviour.
 - Refresh it for the pinned version with `./scripts/sync-meitou-docs.ps1`.
   It reads the pin from `src/Hemopepsia.Meitou/Hemopepsia.Meitou.csproj`.
 - `scripts/deploy.sh`, `scripts/verify-release.ps1` and

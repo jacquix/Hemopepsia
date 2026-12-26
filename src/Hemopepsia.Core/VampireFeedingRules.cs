@@ -9,6 +9,7 @@ public static class VampireFeedingRules
 {
     public const double FullDrainSeconds = 20.0;
     public const double NormalizedDrainPerSecond = 1.0 / FullDrainSeconds;
+    public const float MaxHunger = 3.0f;
 
     public static double BloodPoolSpan(double bloodCapacity) => bloodCapacity * 2.0;
 
@@ -23,4 +24,13 @@ public static class VampireFeedingRules
 
     public static double NormalizedBlood(double blood, double bloodCapacity) =>
         (blood + bloodCapacity) / BloodPoolSpan(bloodCapacity);
+
+    public static bool HasBloodRemaining(double blood, double bloodCapacity) =>
+        bloodCapacity > 0.0 && blood > -bloodCapacity;
+
+    public static float AddHunger(float currentHunger, double tickSeconds)
+    {
+        double next = currentHunger + HungerGainPerTick(MaxHunger, tickSeconds);
+        return (float)Math.Min(MaxHunger, next);
+    }
 }

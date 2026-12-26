@@ -1,8 +1,9 @@
 # Hemopepsia
 
 Hemopepsia is an independent **Meitou code mod** for Kenshi, targeting Meitou
-**0.51.0** and code-mod API 11. The repository currently contains the three
-Phase 0 feasibility spikes from `DESIGN.md`; it is not yet the finished mod.
+**0.51.0** and code-mod API 11. The implementation described in `DESIGN.md` is
+in place in code; build, unit tests and a headless load check are green.
+In-game verification and bugfixing are the next pass.
 
 ## Requirements
 
@@ -30,29 +31,35 @@ The build copies the adapter and Core DLLs into `mod/Hemopepsia/`; deployment
 copies that package to the default Meitou mod folder,
 `C:\Games\Kenshi\mods\Hemopepsia`, preserving any existing logs there.
 
-## Current spike build
+## Current implementation
 
-- `src/Hemopepsia.Core/VampireFeedingRules.cs` — pure normalized blood/hunger
-  rate maths with unit tests.
-- `src/Hemopepsia.Meitou/VampireRaceSpike.cs` — late data phase clone of
-  Greenlander as the temporary `Greenlander Vampire` race.
-- `src/Hemopepsia.Meitou/FeedSpikeSystem.cs` — mod-owned task and direct blood
-  drain used to prove the medical death and native Stop paths.
-- `src/Hemopepsia.Meitou/VampireStartPromptSpike.cs` — Harmony prompt on the
-  shared title action plus editor race-list observation.
-- `src/Hemopepsia.Meitou/SpikeCommands.cs` — local console commands
-  `hemo-spike-race`, `hemo-spike-feed` and `hemo-spike-status` for evidence.
+- `src/Hemopepsia.Core/` — pure feeding maths, race identity and target-policy
+  rules, with unit tests.
+- `src/Hemopepsia.Meitou/VampireRaceCatalog.cs` — creates an organic playable
+  clone for each available race in the late data pass.
+- `src/Hemopepsia.Meitou/VampireCreation.cs` — shared Yes/No vampire-start
+  prompt, creation state and the clone-only creation filter.
+- `src/Hemopepsia.Meitou/VampireSkinToneLock.cs` — clamps vampire looks to the
+  brightest available skin-tone colour in drafts and final validation.
+- `src/Hemopepsia.Meitou/VampireFoodLockout.cs` — blocks the food paths for
+  vampire races.
+- `src/Hemopepsia.Meitou/VampireFeedSystem.cs` — Feed task walk/approach,
+  Kidnap-matched chance, failed-kidnap reaction, blood-to-hunger transfer,
+  depletion, native Stop cleanup and standard Assault reporting.
+- `src/Hemopepsia.Meitou/VampireUiExtension.cs` — right-click Feed row and the
+  cached snapshot/menu data used by its eligibility check.
+- `src/Hemopepsia.Meitou/HemopepsiaCommands.cs` — local verification commands
+  `hemo-debug-race`, `hemo-debug-feed` and `hemo-debug-status`.
 - `mod/Hemopepsia/meitou.json` — manifest (id `hemopepsia`, entry
   `Hemopepsia.Meitou.HemopepsiaMod`, API 11, game range `>=0.51.0 <0.52.0`).
-- `src/Hemopepsia.Meitou/HemopepsiaSystem.cs` is the original unused no-op
-  skeleton hook.
-- `tests/Hemopepsia.Tests/` — identity, manifest and feeding-maths tests.
+- `tests/Hemopepsia.Tests/` — identity, manifest, race-identity, target-policy
+  and feeding-maths tests.
 
 ## Design status
 
-`DESIGN.md` records the feasibility findings, technical risks, provisional
-operating model and staged implementation plan for `Hemo Wishlist.txt`. It is a
-working planning record, not an approved behaviour specification, and no
-gameplay behaviour is implemented yet.
+`DESIGN.md` records the feasibility findings, technical risks, working design
+and staged implementation plan for `Hemo Wishlist.txt`. The code implements
+those phases; the remaining work is the planned in-game verification and
+bugfixing pass.
 
 See `AGENTS.md` for workspace rules and `DEV_STATUS.md` for the current status.

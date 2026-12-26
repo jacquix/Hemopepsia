@@ -1,7 +1,8 @@
 # Hemopepsia — Design and Feasibility Notes
 
-> **Status:** planning record revised against the manually edited wishlist
-> and its clarifications, 2026-12-26. No gameplay implementation yet.
+> **Status:** phases 1–6 implemented in code on 2026-12-26. Build, unit tests
+> and a headless load check are green; in-game verification and bugfixing are
+> pending.
 > **Requirements:** `Hemo Wishlist.txt`.
 > **Basis:** the pinned Meitou v0.51.0 documentation and inspection of the
 > installed v0.51.0 runtime assemblies. This is static investigation, not an
@@ -17,6 +18,14 @@ feeding/health behaviour fit both Meitou's existing implementations and the
 vanilla rules. The blood-loss, death and witness protocols must remain the
 game's protocols; a private "vampire HP" or a second death path would be the
 wrong shape.
+
+## Implementation status
+
+Phases 1–6 below are implemented in code. The production classes replace the
+Phase 0 probe names. The verified state at this point is: clean build,
+**15/15 unit tests**, and a headless `meitou-tools mod-check` on Opportunix for
+120 ticks. No behavioral in-game verification of the full implementation has
+been run yet; that is the next pass.
 
 | Area | Feasibility | Main cost or risk |
 | --- | --- | --- |
@@ -325,16 +334,17 @@ witness rules.
 The spikes are deliberately narrow: the clone is one base race, the feed
 spike assumes the target starts at full blood and bypasses the Kidnap/target
 selection paths, and the prompt only carries an unconsumed probe flag. The
-production implementation still has to replace those probes with the full
-general rules, persist/clear creation state at the right points, and verify
-rendering and UI outside the `--no-gpu` headless path.
+production classes now replace those probe names and scaffolding with the
+general rules, creation-state lifecycle, filtering, skin-tone lock, menu row
+and crime path described below. In-game verification outside the earlier
+narrow probe runs is still pending.
 
-### Phase 1 — Data and rules
+### Phase 1 — Data and rules (implemented, unit-tested)
 
 Add the clone-generation design, stable id/name rules, race-group membership,
 skin-tone limit lookup and the pure eligibility/rate/conversion rules in Core.
 
-### Phase 2 — Creation flow
+### Phase 2 — Creation flow (implemented in code, in-game check pending)
 
 Add the chosen vampire-start prompt, pending-start state, creation allowlist,
 skin-tone lock and clean reset/cancel behaviour. Verify all eligible starting
@@ -342,25 +352,25 @@ humans become vampire races at the brightest allowed tone while starting
 animals are not converted, and verify clones appear in no non-vampire race
 picker.
 
-### Phase 3 — Hunger replacement
+### Phase 3 — Hunger replacement (implemented in code, in-game check pending)
 
 Gate food for vampire races and verify every eating/care path while retaining
 normal hunger drain and starvation.
 
-### Phase 4 — Feed task
+### Phase 4 — Feed task (implemented in code, in-game check pending)
 
 Add the menu row, command and task, walk-to-target, the per-target-class
 chance/success rule and failed-kidnap route, the 20-second drain and equal
 hunger conversion, continued draining at a full hunger bar, target validation,
 all stop conditions and the normal R/Stop path.
 
-### Phase 5 — Crime and reactions
+### Phase 5 — Crime and reactions (implemented in code, in-game check pending)
 
 Set/refresh the standard Assault for permitted feed actions, connect target and
 witness reactions, and verify witness reporting for both living and dead
 targets.
 
-### Phase 6 — Hardening
+### Phase 6 — Hardening (in-game verification and bugfixing pending)
 
 Cover base and modded organic races, mixed selections, saves, removed mods,
 determinism, live play, both UI modes and the confirmed product details below.
