@@ -1,9 +1,10 @@
 # Hemopepsia
 
-Hemopepsia is an independent **Meitou code mod** for Kenshi, built against
-Meitou **0.51.0** and code-mod API 3. This repository is a minimal, ready-to-use
-skeleton: the code mod loads, registers one per-world system and packages itself
-into `mod/Hemopepsia`.
+Hemopepsia is an independent **Meitou code mod** for Kenshi, targeting Meitou
+**0.51.0**. This repository is a minimal, ready-to-use skeleton: the code mod
+loads, registers one per-world system and packages itself into
+`mod/Hemopepsia`. Its manifest currently declares code-mod API 3 for that
+minimal surface; the v0.51.0 runtime exposes API 11.
 
 ## Requirements
 
@@ -39,7 +40,15 @@ copies that package to the default Meitou mod folder,
 - `src/Hemopepsia.Meitou/HemopepsiaSystem.cs` — no-op `IWorldReady` hook for the
   first gameplay feature.
 - `mod/Hemopepsia/meitou.json` — manifest (id `hemopepsia`, entry
-  `Hemopepsia.Meitou.HemopepsiaMod`, API 3, game range `>=0.51.0 <0.52.0`).
+  `Hemopepsia.Meitou.HemopepsiaMod`, API 3 for the minimal surface, game range
+  `>=0.51.0 <0.52.0`).
 - `tests/Hemopepsia.Tests/` — identity and manifest tests.
+
+## Design status
+
+`DESIGN.md` records the feasibility findings, technical risks, provisional
+operating model and staged implementation plan for `Hemo Wishlist.txt`. It is a
+working planning record, not an approved behaviour specification, and no
+gameplay behaviour is implemented yet.
 
 See `AGENTS.md` for workspace rules and `DEV_STATUS.md` for the current status.

@@ -8,6 +8,7 @@ save data, logs or install folder with any other mod.
 
 | Path | Purpose |
 | --- | --- |
+| `DESIGN.md` | Feasibility assessment, working design, risks and staged plan for the wishlist. |
 | `src/Hemopepsia.Core/` | Game-independent logic. Must not reference `Meitou.*`. |
 | `src/Hemopepsia.Meitou/` | Meitou code-mod entry point, system and adapter code. |
 | `tests/Hemopepsia.Tests/` | xUnit tests for the Core library and manifests. |
@@ -55,6 +56,9 @@ Meitou launcher / `mods.cfg` like any other mod.
 - The full Meitou **v0.51.0** docs snapshot is in
   `%LOCALAPPDATA%\Meitou\shared\docs\v0.51.0\` (116 files, including
   `modding.md`, the code-mod API reference).
+- `Hemo Wishlist.txt` is the desired functionality; `DESIGN.md` records the
+  feasibility assessment and open design decisions. Read both before starting
+  a wishlist feature.
 - Refresh it for the pinned version with `./scripts/sync-meitou-docs.ps1`.
   It reads the pin from `src/Hemopepsia.Meitou/Hemopepsia.Meitou.csproj`.
 - `scripts/deploy.sh`, `scripts/verify-release.ps1` and
