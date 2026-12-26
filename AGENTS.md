@@ -1,0 +1,73 @@
+# Hemopepsia — Meitou code-mod workspace
+
+Hemopepsia is an independent Kenshi code mod for Meitou. This workspace was
+scaffolded as a minimal C#/.NET 11 skeleton; it shares no code, runtime state,
+save data, logs or install folder with any other mod.
+
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| `src/Hemopepsia.Core/` | Game-independent logic. Must not reference `Meitou.*`. |
+| `src/Hemopepsia.Meitou/` | Meitou code-mod entry point, system and adapter code. |
+| `tests/Hemopepsia.Tests/` | xUnit tests for the Core library and manifests. |
+| `mod/Hemopepsia/` | Packaged mod folder: `meitou.json`, `.mod` stub, built DLLs. |
+| `scripts/` | Docs sync, release verification and deployment helpers. |
+| `meitou-resources/docs/` | Local, git-ignored Meitou v0.51.0 documentation snapshot. |
+| `.dotnet/` | Local, git-ignored .NET 11 SDK copied for this workspace. |
+
+## Local environment
+
+- Meitou/Kenshi: `C:\Games\Kenshi`
+- Meitou tools: `%LOCALAPPDATA%\Meitou\versions\0.51.0\meitou-tools.exe`
+- Installed playable mod folder: `C:\Games\Kenshi\mods\Hemopepsia`
+- Package reference: `Meitou.References` **0.51.0**
+- Manifest range: `gameVersion >=0.51.0 <0.52.0`, `apiVersion` 3
+- Local SDK: `.\.dotnet\dotnet.exe` (copied, not linked, from the setup session)
+
+## Build and test
+
+```powershell
+.\.dotnet\dotnet.exe build Hemopepsia.sln
+.\.dotnet\dotnet.exe test Hemopepsia.sln
+```
+
+The adapter build copies `Hemopepsia.Meitou.dll` and `Hemopepsia.Core.dll` into
+`mod/Hemopepsia/`.
+
+## Deploy and verify
+
+Close Meitou before deploying. Deployment is an explicit full replace into
+`C:\Games\Kenshi\mods\Hemopepsia`; existing logs there are preserved.
+
+```powershell
+& 'C:\Program Files\Git\bin\bash.exe' -lc 'cd /c/Projects/Hemopepsia && ./scripts/deploy.sh'
+.\scripts\verify-release.ps1 -Version 0.51.0 -Saves Opportunix -Label postdeploy -Installed
+```
+
+`scripts/verify-release.ps1` runs `meitou-tools mod-check` against the packaged
+or installed mod. Pass `-ModPath` to check a different folder. The `.mod` stub
+is an empty data-mod record container; Hemopepsia is enabled through the
+Meitou launcher / `mods.cfg` like any other mod.
+
+## Knowledge base and tools
+
+- The full Meitou **v0.51.0** docs snapshot is in `meitou-resources/docs/`
+  (116 files, including `modding.md`, the code-mod API reference).
+- Refresh it for the pinned version with `./scripts/sync-meitou-docs.ps1`.
+  It reads the pin from `src/Hemopepsia.Meitou/Hemopepsia.Meitou.csproj`.
+- `scripts/deploy.sh`, `scripts/verify-release.ps1` and
+  `scripts/sync-meitou-docs.ps1` are adapted to the Hemopepsia paths.
+- The local `.dotnet/` SDK and the Meitou v0.51.0 install provide the build,
+  test and headless verification toolchain. Nothing is linked to another mod
+  workspace.
+- Secrets and per-machine provider config (`providers.json`) are git-ignored
+  and were not copied. Add them explicitly if a later feature needs them.
+
+## Rules
+
+- Keep `Hemopepsia.Core` free of `Meitou.*` references.
+- Never write to another mod's folder or reuse its mod ID/save data.
+- Keep tests deterministic (no network, wall-clock or shared mutable state).
+- Update `DEV_STATUS.md` for every change; bump `DATA_SCHEMA.md` only when a
+  persisted shape is introduced.

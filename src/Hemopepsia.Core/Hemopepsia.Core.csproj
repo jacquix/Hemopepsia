@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Hemopepsia.Core</RootNamespace>
+    <AssemblyName>Hemopepsia.Core</AssemblyName>
+  </PropertyGroup>
+</Project>

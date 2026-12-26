@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Hemopepsia.Meitou</RootNamespace>
+    <AssemblyName>Hemopepsia.Meitou</AssemblyName>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <MeitouPublicized>true</MeitouPublicized>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Hemopepsia.Core/Hemopepsia.Core.csproj" />
+    <PackageReference Include="Meitou.References" Version="0.51.0" />
+  </ItemGroup>
+  <Target Name="CopyToModFolder" AfterTargets="Build">
+    <ItemGroup>
+      <ModAssembly Include="$(TargetPath)" />
+      <ModAssembly Include="$(TargetDir)Hemopepsia.Core.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ModAssembly)" DestinationFolder="$(MSBuildThisFileDirectory)../../mod/Hemopepsia" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

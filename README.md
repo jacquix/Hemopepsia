@@ -1,0 +1,45 @@
+# Hemopepsia
+
+Hemopepsia is an independent **Meitou code mod** for Kenshi, built against
+Meitou **0.51.0** and code-mod API 3. This repository is a minimal, ready-to-use
+skeleton: the code mod loads, registers one per-world system and packages itself
+into `mod/Hemopepsia`.
+
+## Requirements
+
+- Kenshi with MeitouClient **0.51.x**
+- The workspace-local .NET 11 SDK at `.dotnet/dotnet.exe`
+- The Meitou v0.51.0 tools at `%LOCALAPPDATA%\Meitou\versions\0.51.0`
+
+Meitou docs are pinned locally in `meitou-resources/docs/`; refresh them with
+`scripts/sync-meitou-docs.ps1` after a Meitou update.
+
+## Build, test, deploy
+
+```powershell
+.\.dotnet\dotnet.exe build Hemopepsia.sln
+.\.dotnet\dotnet.exe test Hemopepsia.sln
+
+# Close Meitou first.
+& 'C:\Program Files\Git\bin\bash.exe' -lc 'cd /c/Projects/Hemopepsia && ./scripts/deploy.sh'
+
+# Optional headless check against the installed copy.
+.\scripts\verify-release.ps1 -Version 0.51.0 -Saves Opportunix -Label postdeploy -Installed
+```
+
+The build copies the adapter and Core DLLs into `mod/Hemopepsia/`; deployment
+copies that package to the default Meitou mod folder,
+`C:\Games\Kenshi\mods\Hemopepsia`, preserving any existing logs there.
+
+## Shape of the skeleton
+
+- `src/Hemopepsia.Core/ModIdentity.cs` — stable id, name and version.
+- `src/Hemopepsia.Meitou/HemopepsiaMod.cs` — `IMod.Initialize`, which registers
+  the system.
+- `src/Hemopepsia.Meitou/HemopepsiaSystem.cs` — no-op `IWorldReady` hook for the
+  first gameplay feature.
+- `mod/Hemopepsia/meitou.json` — manifest (id `hemopepsia`, entry
+  `Hemopepsia.Meitou.HemopepsiaMod`, API 3, game range `>=0.51.0 <0.52.0`).
+- `tests/Hemopepsia.Tests/` — identity and manifest tests.
+
+See `AGENTS.md` for workspace rules and `DEV_STATUS.md` for the current status.

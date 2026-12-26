@@ -1,0 +1,42 @@
+# Build output
+bin/
+obj/
+artifacts/
+*.user
+*.suo
+.vs/
+.idea/
+
+# Local SDK/toolchain copied for this workspace
+.dotnet/
+dotnet-install.ps1
+
+# Local game / mod deployment
+deploy/
+meitou.local.json
+Kenshi/
+
+# User data, saves and logs (never commit)
+logs/
+*.log
+*.log.*
+meitou-mods/
+saves/
+userdata/
+*.dat
+
+# Secrets and per-machine configuration
+providers.json
+
+# Test output
+TestResults/
+coverage/
+*.trx
+
+# Generated mod payload
+mod/Hemopepsia/assets/
+mod/Hemopepsia/*.dll
+mod/Hemopepsia/providers.json
+
+# Local Meitou documentation snapshot (scripts/sync-meitou-docs.ps1)
+meitou-resources/docs/
