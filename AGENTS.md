@@ -13,8 +13,6 @@ save data, logs or install folder with any other mod.
 | `tests/Hemopepsia.Tests/` | xUnit tests for the Core library and manifests. |
 | `mod/Hemopepsia/` | Packaged mod folder: `meitou.json`, `.mod` stub, built DLLs. |
 | `scripts/` | Docs sync, release verification and deployment helpers. |
-| `meitou-resources/docs/` | Local, git-ignored Meitou v0.51.0 documentation snapshot. |
-| `.dotnet/` | Local, git-ignored .NET 11 SDK copied for this workspace. |
 
 ## Local environment
 
@@ -23,13 +21,15 @@ save data, logs or install folder with any other mod.
 - Installed playable mod folder: `C:\Games\Kenshi\mods\Hemopepsia`
 - Package reference: `Meitou.References` **0.51.0**
 - Manifest range: `gameVersion >=0.51.0 <0.52.0`, `apiVersion` 3
-- Local SDK: `.\.dotnet\dotnet.exe` (copied, not linked, from the setup session)
+- Shared per-user tools: `%LOCALAPPDATA%\Meitou\shared` — the .NET 11 SDK is
+  `dotnet\dotnet.exe`; versioned docs are `docs\v<version>\`
+  (`MEITOU_SHARED_ROOT` or `-SharedRoot` overrides the root).
 
 ## Build and test
 
 ```powershell
-.\.dotnet\dotnet.exe build Hemopepsia.sln
-.\.dotnet\dotnet.exe test Hemopepsia.sln
+"$env:LOCALAPPDATA\Meitou\shared\dotnet\dotnet.exe" build Hemopepsia.sln
+"$env:LOCALAPPDATA\Meitou\shared\dotnet\dotnet.exe" test Hemopepsia.sln
 ```
 
 The adapter build copies `Hemopepsia.Meitou.dll` and `Hemopepsia.Core.dll` into
@@ -52,15 +52,17 @@ Meitou launcher / `mods.cfg` like any other mod.
 
 ## Knowledge base and tools
 
-- The full Meitou **v0.51.0** docs snapshot is in `meitou-resources/docs/`
-  (116 files, including `modding.md`, the code-mod API reference).
+- The full Meitou **v0.51.0** docs snapshot is in
+  `%LOCALAPPDATA%\Meitou\shared\docs\v0.51.0\` (116 files, including
+  `modding.md`, the code-mod API reference).
 - Refresh it for the pinned version with `./scripts/sync-meitou-docs.ps1`.
   It reads the pin from `src/Hemopepsia.Meitou/Hemopepsia.Meitou.csproj`.
 - `scripts/deploy.sh`, `scripts/verify-release.ps1` and
   `scripts/sync-meitou-docs.ps1` are adapted to the Hemopepsia paths.
-- The local `.dotnet/` SDK and the Meitou v0.51.0 install provide the build,
-  test and headless verification toolchain. Nothing is linked to another mod
-  workspace.
+- The shared per-user `.NET` SDK, shared read-only docs cache and the Meitou
+  v0.51.0 install provide the build, test and headless verification toolchain.
+  The tools are shared infrastructure; no source, runtime state, save data or
+  install folder is linked to another mod workspace.
 - Secrets and per-machine provider config (`providers.json`) are git-ignored
   and were not copied. Add them explicitly if a later feature needs them.
 

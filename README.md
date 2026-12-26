@@ -8,17 +8,17 @@ into `mod/Hemopepsia`.
 ## Requirements
 
 - Kenshi with MeitouClient **0.51.x**
-- The workspace-local .NET 11 SDK at `.dotnet/dotnet.exe`
+- The shared per-user .NET 11 SDK at `%LOCALAPPDATA%\Meitou\shared\dotnet\dotnet.exe`
 - The Meitou v0.51.0 tools at `%LOCALAPPDATA%\Meitou\versions\0.51.0`
 
-Meitou docs are pinned locally in `meitou-resources/docs/`; refresh them with
-`scripts/sync-meitou-docs.ps1` after a Meitou update.
+Meitou docs are cached per version under `%LOCALAPPDATA%\Meitou\shared\docs\`;
+refresh them with `scripts/sync-meitou-docs.ps1` after a Meitou update.
 
 ## Build, test, deploy
 
 ```powershell
-.\.dotnet\dotnet.exe build Hemopepsia.sln
-.\.dotnet\dotnet.exe test Hemopepsia.sln
+"$env:LOCALAPPDATA\Meitou\shared\dotnet\dotnet.exe" build Hemopepsia.sln
+"$env:LOCALAPPDATA\Meitou\shared\dotnet\dotnet.exe" test Hemopepsia.sln
 
 # Close Meitou first.
 & 'C:\Program Files\Git\bin\bash.exe' -lc 'cd /c/Projects/Hemopepsia && ./scripts/deploy.sh'

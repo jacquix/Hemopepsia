@@ -1,8 +1,9 @@
-# Sync the Meitou documentation for a release into meitou-resources/docs.
+# Sync the Meitou documentation for a release into the user's shared docs cache
+# (%LOCALAPPDATA%\Meitou\shared\docs\v<version>).
 #
-# The full docs folder is a local, git-ignored reference (it is large and
-# changes with every release). The code-mod API reference is now
-# docs/modding.md; there is no separate modding.txt copy.
+# The full docs folder is a local, git-ignored, per-version reference shared by
+# the Meitou mod workspaces. The code-mod API reference is docs/modding.md;
+# there is no separate modding.txt copy.
 #
 # Usage:
 #   pwsh ./scripts/sync-meitou-docs.ps1
@@ -15,7 +16,8 @@
 param(
     [string]$Version = "",
     [string]$Repository = "VlcekM/MeitouClient",
-    [string]$Root = ""
+    [string]$Root = "",
+    [string]$SharedRoot = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -26,6 +28,14 @@ if ([string]::IsNullOrWhiteSpace($Root)) {
 }
 $rootFull = [System.IO.Path]::GetFullPath($Root)
 $projectPath = Join-Path $rootFull "src\Hemopepsia.Meitou\Hemopepsia.Meitou.csproj"
+if ([string]::IsNullOrWhiteSpace($SharedRoot)) {
+    $SharedRoot = if (-not [string]::IsNullOrWhiteSpace($env:MEITOU_SHARED_ROOT)) {
+        $env:MEITOU_SHARED_ROOT
+    } else {
+        Join-Path $env:LOCALAPPDATA "Meitou\shared"
+    }
+}
+$SharedRoot = [System.IO.Path]::GetFullPath($SharedRoot)
 
 if ([string]::IsNullOrWhiteSpace($Version)) {
     $project = Get-Content -LiteralPath $projectPath -Raw
@@ -78,10 +88,11 @@ if ($blobs.Count -eq 0) {
     throw "No docs/ files found at $tag in $Repository."
 }
 
-$resourcesRoot = Join-Path $rootFull "meitou-resources"
-$target = Join-Path $resourcesRoot "docs"
-$staging = Join-Path $resourcesRoot (".docs-sync-" + [guid]::NewGuid().ToString("N"))
+$docsRoot = Join-Path $SharedRoot "docs"
+$target = Join-Path $docsRoot ("v" + $Version)
+$staging = Join-Path $docsRoot (".docs-sync-" + [guid]::NewGuid().ToString("N"))
 $stagingFull = [System.IO.Path]::GetFullPath($staging)
+New-Item -ItemType Directory -Path $docsRoot -Force | Out-Null
 New-Item -ItemType Directory -Path $staging -Force | Out-Null
 
 try {

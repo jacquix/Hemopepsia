@@ -8,9 +8,10 @@
 - **Project pin:** `Meitou.References` **0.51.0** in
   `src/Hemopepsia.Meitou/Hemopepsia.Meitou.csproj`; manifest
   `gameVersion >=0.51.0 <0.52.0`, `apiVersion` 3.
-- **Local SDK:** `.dotnet/dotnet.exe` (independent copy, git-ignored).
-- **Docs snapshot:** `meitou-resources/docs/` — 116 files fetched for
-  Meitou v0.51.0; see `modding.md` for the code-mod API.
+- **Shared SDK:** `%LOCALAPPDATA%\Meitou\shared\dotnet\dotnet.exe` (outside
+  the repository; `MEITOU_SHARED_ROOT` or `-SharedRoot` overrides the root).
+- **Docs snapshot:** `%LOCALAPPDATA%\Meitou\shared\docs\v0.51.0\` — 116 files
+  fetched for Meitou v0.51.0; see `modding.md` for the code-mod API.
 
 ## Default install folder
 
@@ -35,4 +36,6 @@ headless check without changing the launcher's enabled list.
 ```
 
 It reads the Meitou.References pin from the adapter project and syncs the
-release's `docs/` into the local, git-ignored `meitou-resources/docs/`.
+release's `docs/` into the user-local versioned cache
+`%LOCALAPPDATA%\Meitou\shared\docs\v<version>\`. Pass `-SharedRoot` or set
+`MEITOU_SHARED_ROOT` to use another shared root.
