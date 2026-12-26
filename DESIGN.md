@@ -1,6 +1,7 @@
 # Hemopepsia — Design and Feasibility Notes
 
-> **Status:** planning record, 2026-12-26. No gameplay implementation yet.
+> **Status:** planning record revised against the manually edited wishlist,
+> 2026-12-26. No gameplay implementation yet.
 > **Requirements:** `Hemo Wishlist.txt`.
 > **Basis:** the pinned Meitou v0.51.0 documentation and inspection of the
 > installed v0.51.0 runtime assemblies. This is static investigation, not an
@@ -19,17 +20,17 @@ wrong shape.
 
 | Area | Feasibility | Main cost or risk |
 | --- | --- | --- |
-| New-game checkbox | Feasible | No general hook for the title/new-game UI; Meitou mode needs an internal patch. |
-| Race clones and creation filter | Feasible | Record cloning is supported; hiding clones outside vampire creation needs care. |
+| Vampire-start choice | Feasible | Both UI modes must work; the pre-selection Yes/No prompt is the chosen cheaper route and needs a spike. |
+| Race clones, creation filter and skin-tone lock | Feasible | Record cloning and clamping are supported; hiding clones outside vampire creation and keeping the tone locked through every editor path need care. |
 | Blood hunger and food lockout | Feasible | Race-level food gating; the effect on every eating path needs in-game tests. |
-| Feed action, chance and cancellation | Feasible | Needs a real character task and alignment with the game's Kidnap eligibility. |
-| Constant blood drain to vanilla death | Feasible with a spike | No single "Bleeding out rate" exists; medical, KO and death integration is the hard part. |
-| Criminal and witnessed behaviour | Feasible | The crime system is reusable, but its normal rules have exemptions that conflict with "all faction domains". |
+| Feed action, chance and cancellation | Feasible | Needs a real character task and alignment with the game's Kidnap eligibility; the rules are now specified. |
+| Constant blood drain to vanilla death | Feasible with a spike | The wishlist now supplies the rate (full to lethal in about 20 s); medical, KO and death integration is the hard part. |
+| Criminal and witnessed behaviour | Feasible | Reuse the standard Assault and witness paths for living and dead targets; reactions still need integration. |
 
 ## Provisional operating model
 
-The following is the working interpretation for planning. It is not a final
-specification where marked unresolved.
+The following is the working interpretation for planning. The two product
+choices still open are listed under "Remaining product details" at the end.
 
 - A vampire is a character whose race is one of Hemopepsia's cloned vampire
   races. That race identity is the persistent marker; there is no separate
@@ -39,35 +40,57 @@ specification where marked unresolved.
   the vanilla medical blood resource and is not renamed or reused as hunger.
 - The Feed row belongs to the player's right-click menu. It acts through a
   character task, not through an immediate world edit made by a UI callback.
-- Feeding uses the existing assault crime and witness pipeline rather than a
-  new crime category. The final target and "all domains" rules are unresolved.
+- Feeding uses the existing standard Assault crime and witness pipeline for
+  living and dead targets rather than a new crime category.
 - Active feeding is transient: it is not saved as a lasting state. A save and
   load may end an in-progress feed.
+- The vampire-start choice is a short Yes/No dialogue before the starting
+  scenario selection, serving both UI modes. The checkbox inside the scenario
+  window remains an acceptable fallback if the prompt route is not cheaper in
+  practice.
+- Feed success is resolved by the target class: living organic NPCs use the
+  Kidnap gate and chance, while dead organic NPCs and incapacitated animals
+  succeed unconditionally. Blood depletion means reaching the vanilla lethal
+  threshold, below zero.
 
 ## Findings by wishlist item
 
-### 1. "Start as a vampire" checkbox
+### 1. Vampire-start choice in both UI modes
 
-There is no documented public hook for adding this control to the title/new-game
-UI. Key actions and mod frame callbacks do not run over the title screen, so a
-separate rebindable key action or an overlay is not the answer.
+The revised wishlist accepts either a checkbox in the starting-scenario window
+or a simple "Start as a vampire? [Yes/No]" dialogue before that window. Both
+Meitou and Faithful modes must work, and the cheaper route is to be chosen.
+
+**Chosen route: the Yes/No dialogue before scenario selection.** It avoids
+placing and maintaining a new control inside two different scenario-picker
+implementations. The shared front-end confirmation flow is the first candidate
+for presenting it in both modes. Phase 0 must prove that route; if it is not
+actually cheaper or does not work in both modes, fall back to a checkbox in
+each new-game window.
+
+There is no general documented public hook for arbitrary title/new-game UI.
+Key actions and mod frame callbacks do not run over the title screen, so they
+are not a route to this prompt. Whichever presentation is chosen needs a
+narrow internal integration at the shared title/new-game action or at both
+mode-specific windows.
 
 - **Meitou mode:** the new-game dialog is drawn natively on `KitCanvas`. The
-  checkbox and its input need an internal Harmony patch around that dialog's
-  draw/input path.
-- **Faithful mode:** the faithful screen controls may be usable for this, but a
-  small spike is needed to confirm that the new-game screen is reached by that
-  extension path.
-- Supporting both UI modes means maintaining two separate presentation
-  integrations. Meitou mode alone should be the first target unless both modes
-  are explicitly required.
-- The selection must become a session-local "vampire creation pending" flag
-  and be consumed when the next creation world starts. Clear it on Cancel/Back,
-  on returning to the title, on loading, and after the creation is confirmed.
-  A stale flag must never turn a later ordinary new game into a vampire game.
-- A scenario may restrict its starting characters to particular races. Mapping
-  those restrictions to the matching vampire clones, rather than ignoring them,
-  is the recommended default.
+  existing dialog's draw/input path is where a checkbox fallback would go.
+- **Faithful mode:** faithful screen controls may be usable for a checkbox
+  fallback, but the new-game screen's participation in that extension path
+  first needs the same small spike.
+- Prefer a prompt and continuation that share one implementation, such as the
+  common front-end confirmation flow already used by the title. Avoid drawing
+  and handling the question separately inside each scenario picker when a
+  shared prompt is viable.
+- The answer must become a session-local "vampire creation pending" flag and
+  be consumed when the next creation world starts. Clear it on Cancel/No,
+  returning to the title, loading, and after creation is confirmed. A stale
+  flag must never turn a later ordinary new game into a vampire game.
+- A scenario may restrict its starting characters to particular races. Map
+  those restrictions to the matching vampire clones rather than ignoring them;
+  if a restriction has no organic vampire equivalent, handle that start
+  explicitly instead of silently dropping the restriction.
 
 ### 2. Vampire race clones and restricted character creation
 
@@ -76,26 +99,33 @@ race groups. Doing the cloning in the late data pass allows earlier data mods'
 races and changes to be seen, although that broader compatibility has not been
 proven.
 
-- Clone the eligible playable organic humanoid races. In the base game these
-  are Greenlander, Scorchlander, Shek, Hive Prince, Hive Soldier Drone and Hive
-  Worker Drone. Skeletons and other non-organic races are not vampire
-  candidates.
+- Clone the eligible playable organic humanoid races available in the merged
+  data. The base-game acceptance set is Greenlander, Scorchlander, Shek, Hive
+  Prince, Hive Soldier Drone and Hive Worker Drone. Skeletons and other
+  non-organic races are excluded, as the revised wishlist states explicitly.
 - Each clone needs a new record id and display name, with the original's body,
   meshes, statistics, editor limits and gameplay references copied. The
   original record must remain untouched. A display convention such as
   "`<original name>` Vampire" avoids collapsing the three distinct Hive
   variants into one race.
+- **Lock Skin Tone to the brightest available setting.** Enforce the maximum
+  allowed skin-tone value for each vampire race and gender in the character
+  draft whenever a vampire is edited (new-game creation and later character
+  edits), and again in final validation. Disabling only the slider is
+  insufficient: changing race or gender, RANDOMISE, RESET, IMPORT and defaults
+  can rewrite appearance values. The lock also belongs in the list of
+  creation facts checked before a vampire start is accepted.
 - Character creation already has an allowlist. `PlayerFaction.CreationRaces`
-  feeds the editor's race choices and its admission check. With the box
-  checked, populate that allowlist with the vampire clones; the creation
+  feeds the editor's race choices and its admission check. When the start
+  choice is true, populate that allowlist with the vampire clones; the creation
   editor and validation then use the same choices.
 - The runtime's filtered playable-race helper falls back to the whole playable
   list when the allowlist finds no match. Any integration must guard that case
   and fail closed (offer no vampire choices and report the problem) rather than
   unexpectedly offer every race.
 - A normal playable clone would also appear in non-vampire creation, surgeon
-  and recruit pickers. If clones must be invisible unless the box is checked,
-  the playable-race list needs an additional filter in addition to the
+  and recruit pickers. If clones must be invisible unless vampire start is
+  chosen, the playable-race list needs an additional filter in addition to the
   creation allowlist.
 - The clone must be present in the race group(s) used by the character editor.
   It should not be added to faction, squad or NPC spawn pools unless NPC
@@ -106,8 +136,9 @@ proven.
   Hemopepsia leaves the missing race to the game's normal fallback path.
 - A cloned race is a new race id. Other data may still test for the original
   race id, so copying fields does not guarantee identical treatment by every
-  base-game or third-party system. Supporting arbitrary modded races should be
-  a later compatibility step, tested separately.
+  base-game or third-party system. Modded organic races are still part of
+  "available races", but each compatibility case should be covered separately
+  after the base-game set works.
 
 ### 3. Blood in place of food
 
@@ -128,83 +159,104 @@ hunger, not as wiring the medical blood pool into the hunger display.
   live value; the stomach-food buffer (`MedicalState.Fed`) must not be used as
   a substitute for the designed blood-to-hunger conversion.
 
-### 4. The Feed action, its chance and its limits
+### 4. The Feed action, chance, rate and limits
 
-The right-click character menu has a documented extension point for adding
-rows. The character snapshot exposes a nullable kidnapping chance, so the
-result can be tied to the game's displayed value rather than guessing a new
-formula from raw skills. The row and the task start must still agree with the
-same living-target eligibility that offers Kidnap in the first place.
+The revised wishlist now specifies the target classes, success rules, rate and
+depletion point. The remaining implementation work is to make those rules
+agree with the game's existing Kidnap and medical paths.
 
-- **Implementation shape:** the menu verb enqueues a mod command. The system
-  validates the actor and target, starts a walking-and-feeding task and keeps
-  its active feed state tied to that task. Starting and stopping are not done
-  directly in the UI callback.
-- **Cancellation:** the native `stop_movement` action (R by default) ends the
-  running character task. That gives the mod a correct cancellation hook if
-  feeding lives in the task's `Start`/`End` lifecycle. Do not register a second
-  default-R key action; R is already owned by the game action. Stops from
-  going down, combat, losing the target and task replacement should use the
-  same cleanup.
-- **Leave the rate configurable.** There is no single global "Bleeding out"
-  value in v0.51.0. Bleeding is recalculated each medical update from wounds,
-  stumps, the chance-of-death setting and racial bleed rate, and wounds clot.
-  "A constant rate identical to Bleeding Out" therefore needs a chosen
-  constant/curve, not a lookup of an existing setting.
-- **Convert the units explicitly.** Hunger is on a 0-3 scale while blood is a
-  capacity in tens to hundreds of points. A literal one-for-one numeric rate
-  is not meaningful. The recommended starting rule is normalized and
-  configurable: losing 1% of the target's blood pool restores 1% of the
-  vampire's hunger, so an empty vampire needs roughly a full blood pool.
-- **Medical integration is the proof point.** Changing the blood property or
-  using the script/debug blood setter alone does not establish the full
-  blood-loss outcome. Vanilla needs to pass through its unconsciousness,
-  `BloodLoss` death, notices, death observers and cleanup once, with no double
-  death and no orphaned feed state. A short spike must demonstrate this path
-  before the full task is built.
-- **Depletion conflicts with normal thresholds.** Zero blood is not death in
-  v0.51.0: it is the loss-of-consciousness region; blood-loss death is below
-  negative blood capacity. If feeding stops at zero, an otherwise healthy
-  victim should not die from feeding. The likely reading is that a living
-  target is fed through the vanilla lethal threshold; a dead body is fed from
-  only while positive blood remains. This wording needs confirmation.
-- **Living targets versus animals and corpses conflicts with the Kidnap gate.**
-  The wishlist says to offer Feed only when Kidnap is available, but dead bodies
-  and (normally) animals have no Kidnap verb. The recommended interpretation is:
-  for a living NPC, use the same gate and chance as Kidnap; for an organic
-  animal or an organic dead body with blood left, offer Feed as a deliberate
-  exception (still using the same chance calculation where applicable).
-  Clarity is needed on living animals in particular.
-- **A failed chance is unspecified.** The options are a harmless refusal or
-  reproducing the consequences of a failed kidnapping (the target notices,
-  wakes or becomes hostile). Recommend mirroring the existing kidnapping
-  outcome through its normal reaction path if that can be reused cleanly.
-- Eligibility must exclude skeletons and other non-organic life, stop at the
-  chosen depleted threshold, and invalidate when either character leaves or
-  the target no longer has blood to give. Rechecking whether Kidnap is offered
-  after feeding begins is not desired; the gate applies to starting the action.
+**Who sees Feed and how the attempt resolves**
+
+- Only an organic target has a blood pool; skeletons and other non-organic
+  life are excluded from both Feed targets and vampire clones.
+- A living organic NPC: offer Feed only when the living-target eligibility and
+  success chance are those of the available Kidnap action. Use the game's
+  displayed kidnapping chance rather than rebuilding a different formula from
+  raw skills. A failed attempt follows the **"failed kidnapping" route**.
+- A dead organic NPC: no Kidnap check. Feed is always successful.
+- An animal: Feed is offered only when the animal is incapacitated (K.O.) or
+  dead, and is always successful without a chance roll or Kidnap check. Use
+  the game's actual incapacitated/K.O. condition, not merely any non-standing
+  posture.
+- Every case still requires the target's blood pool not to be depleted.
+  Rechecking whether Kidnap is offered after feeding starts is not needed; the
+  Kidnap gate applies to offering and starting the action.
+
+**Starting, moving and stopping**
+
+- The right-click character menu has a documented extension point for adding
+  rows. The menu verb enqueues a mod command; the system validates the actor
+  and target, starts a walking-and-feeding task and keeps active feed state
+  tied to that task. No world state is changed directly in the UI callback.
+- The native `stop_movement` action (R by default) ends the running character
+  task. Tie feeding to the task's `Start`/`End` lifecycle so this native stop
+  ends the feed through the normal path. Do not register a second default-R
+  key action; R already belongs to the game action. Going down, combat, losing
+  the target and task replacement use the same cleanup.
+
+**Rate, conversion and depletion**
+
+- Let `C` be the target's vanilla blood capacity. Vanilla starts a full pool at
+  `+C`; the wishlist's lethal boundary is the threshold at `-C`. That makes
+  the usable pool span `2C`, not `C`. The normalized pool is therefore
+  `(Blood + C) / (2C)`, with full at 1 and the lethal boundary at 0.
+- Drain at a constant **5 percentage points of that normalized pool per
+  second**, so a full pool reaches the lethal threshold in about 20 seconds.
+  In raw blood points the planned drain is `0.1 * C` per second (for example,
+  10 points/second at `C = 100`) before any ordinary medical changes. A
+  partially drained target takes correspondingly less than 20 seconds.
+- Fill the vampire's hunger bar at the same normalized rate: 1% of the target's
+  pool restores 1% of the vampire's bar. With hunger on its 0-3 scale, 100%
+  restoration is 3 hunger points, so the full-pool example is 0.15 hunger
+  points per second over 20 seconds.
+- **Depletion means the vanilla lethal threshold, not zero blood.** Zero is in
+  the loss-of-consciousness region in v0.51.0. Continue feeding a living target
+  until it crosses the normal lethal threshold, then force-stop. For a target
+  already dead, continue while its blood pool remains above the same depleted
+  boundary, then force-stop. Do not stop at zero and do not invent a separate
+  zero-blood boundary.
+- The 20-second figure is the feed contribution from a full pool. Ordinary
+  bleeding, healing or other medical processes may still run concurrently
+  unless a later decision explicitly suspends them; an already-bleeding target
+  may therefore reach the threshold sooner. The exact interaction needs a
+  test and should not be hidden in the feed timer.
+
+**Medical integration is the proof point**
+
+Changing the blood property or using the script/debug blood setter alone does
+not establish the full outcome. Vanilla needs to pass through unconsciousness,
+the `BloodLoss` death report, notices, death observers and cleanup once, with
+no double death and no orphaned feed state. A short spike must demonstrate
+this path before the full task is built. When the vampire's hunger reaches
+full, whether the feed stops or continues draining a target with nothing left
+to gain is still an open behavior detail; force-stopping at full hunger is the
+proposed default.
 
 ### 5. Crime, witnesses and aggression
 
-The existing crime system can set a pending Assault, run witness checks and
-raise the normal witnessed-crime and bounty consequences. That is the correct
-foundation and there is no need to invent a new crime code.
+The revised wishlist resolves the earlier policy question: feeding is criminal,
+uses the **standard Assault route**, and witnessed feeding must be reported as
+Assault for both living and dead target NPCs. There is no separate custom crime
+code and no "all faction domains override". Use the game's existing Assault and
+witness rules.
 
-- Apply the pending Assault when feeding starts and keep it from lapsing while
-  the act continues. The game's ordinary witness sweep then supplies the
-  "witnessed an assault" response.
-- The standard assault helper is deliberately conditional: bandits, people
-  already wanted, fights already under way and some other cases do not receive
-  it in the same way. "Criminal in all faction domains" is stronger than that
-  rule. If it is literal, the mod must set the pending assault more directly
-  and decide what happens where no faction can book a bounty. If it means
-  "use the normal witnessed-assault response," the existing helper is enough.
-- Animals, dead bodies and other exceptional feeding targets will probably
-  need the pending assault set directly rather than relying on the living
-  combat-assault helper.
+- Apply the standard `CrimeCode.Assault` pending state when feeding starts and
+  keep it from lapsing while the act continues. The ordinary witness sweep then
+  supplies the witnessed-assault response.
+- Living targets can use the same combat-assault entry point as other hostile
+  acts where its conditions fit. For dead organic targets the living combat
+  helper will not fit by itself; set the same pending Assault through the crime
+  system's standard pending-assault path and let the ordinary witness pass
+  report it. The route stays "standard Assault", but the entry point may be
+  lower-level for a corpse.
+- The same criminal trigger belongs on every permitted feeding action,
+  including the eligible animal targets. Treating an animal as an assault
+  victim may need an explicit pending entry because the regular combat route
+  was built around living people; the witness response should still be the
+  game's normal Assault response.
 - A pending crime is legal consequences, not a complete reaction. The victim's
-  and witnesses' hostility/fleeing must come from the existing threat and
-  witness systems; a silent legal flag alone would not make feeding feel like
+  and witnesses' hostility or fleeing should come from the existing threat and
+  witness systems. A silent legal flag alone would not make feeding feel like
   the aggressive act the wishlist describes.
 
 ## Cross-cutting constraints
@@ -231,9 +283,10 @@ foundation and there is no need to invent a new crime code.
   for the first implementation and revisited only with a deliberate command,
   authority and replication design.
 - **Verification:** `mod-check` proves loading/declaration only. The new-game
-  control, right-click row, cancellation, food lockout, blood thresholds,
-  death event and witness reaction need in-game checks, plus save/reload and
-  mod-removal tests.
+  prompt in both UI modes, right-click row, cancellation, food lockout, skin
+  tone lock (including reset/randomise/import and race or gender switches),
+  the 20-second drain, blood thresholds, death event and witness reaction need
+  in-game checks, plus save/reload and mod-removal tests.
 
 ## Proposed implementation order
 
@@ -242,23 +295,27 @@ foundation and there is no need to invent a new crime code.
 1. Add one cloned race in a data phase and prove it appears in character
    creation, saves and reloads without changing the original.
 2. Prove a feeding task can lower blood to a normal `BloodLoss` death with
-   one death report, and that the native Stop action ends it cleanly.
-3. Draw, toggle and click the checkbox in the Meitou-mode new-game dialog and
-   carry its state into creation.
+   one death report, follows the full-to-lethal rate, and the native Stop
+   action ends it cleanly.
+3. Show and answer the "Start as a vampire? [Yes/No]" prompt before starting
+   scenario selection in both Meitou and Faithful modes, and carry its answer
+   into creation. If this is not the cheaper working route, spike the checkbox
+   fallback instead.
 
 These are go/no-go checks for the detailed design; do not build the complete
 mod around untested assumptions in these three places.
 
 ### Phase 1 — Data and rules
 
-Add the clone-generation design, stable id/name rules, race-group membership
-and the pure eligibility/conversion rules in Core.
+Add the clone-generation design, stable id/name rules, race-group membership,
+skin-tone limit lookup and the pure eligibility/rate/conversion rules in Core.
 
 ### Phase 2 — Creation flow
 
-Add the checkbox, pending-start state, creation allowlist, clean reset/cancel
-behaviour, and verify all eligible starting humans become vampire races while
-starting animals are not.
+Add the chosen vampire-start prompt, pending-start state, creation allowlist,
+skin-tone lock and clean reset/cancel behaviour. Verify all eligible starting
+humans become vampire races at the brightest allowed tone while starting
+animals are not converted.
 
 ### Phase 3 — Hunger replacement
 
@@ -267,43 +324,34 @@ normal hunger drain and starvation.
 
 ### Phase 4 — Feed task
 
-Add the menu row, command and task, walk-to-target, chance roll, rate and
-conversion, target validation, all stop conditions and the normal R/Stop path.
+Add the menu row, command and task, walk-to-target, the per-target-class
+chance/success rule and failed-kidnap route, the 20-second drain and equal
+hunger conversion, target validation, all stop conditions and the normal
+R/Stop path.
 
 ### Phase 5 — Crime and reactions
 
-Set/refresh the assault, connect target and witness reactions, and check
-books/bounties in a normal domain plus the selected exceptions.
+Set/refresh the standard Assault for permitted feed actions, connect target and
+witness reactions, and verify witness reporting for both living and dead
+targets.
 
 ### Phase 6 — Hardening
 
-Cover both base and modded race decisions, mixed selections, saves, removed
-mods, determinism, live play and UI modes that were committed to.
+Cover base and modded organic races, mixed selections, saves, removed mods,
+determinism, live play, both UI modes and the remaining product details below.
 
-## Decisions needed before implementation
+## Remaining product details
 
-1. **UI scope:** Meitou mode first, or both Meitou and Faithful modes?
-   Recommended: Meitou mode first.
-2. **Race scope:** the six base organic humanoid races only, or every eligible
-   playable organic race added by data mods too? Recommended: base six first.
-3. **Clone visibility:** should vampire races be hidden from ordinary
-   creation when the checkbox is off? Recommended: yes; only the checkbox
-   should offer them in character creation.
-4. **Feed rate and unit conversion:** choose the blood points per second and
-   the blood-loss-to-hunger conversion. Recommended: configurable rates and
-   normalized percentages.
-5. **Depleted:** zero blood, or the vanilla lethal threshold? Recommended:
-   treat "depleted" as no feedable blood left, with a living target allowed
-   to reach the vanilla `BloodLoss` death threshold before stopping.
-6. **Dead/animal exception:** does it override the "only when Kidnap is
-   available" rule? Recommended: yes, explicitly. The alternative is to keep
-   the strict Kidnap gate and remove dead/animal feeding.
-7. **Failed chance:** harmless refusal, or the same notice/hostility outcome
-   as a failed kidnapping? Recommended: mirror the failed-kidnap reaction.
-8. **"All faction domains":** the normal assault rules, or an unconditional
-   criminal record even where the standard rules exempt the act or no one can
-   book it? Recommended: normal protocol first, then decide whether stricter
-   coverage is wanted.
+1. **Clone visibility outside vampire creation:** should vampire clones be
+   hidden from ordinary creation, surgeon and recruit pickers when "Start as
+   a vampire" is false? Recommended: yes; only vampire creation should offer
+   them. The revised wishlist does not state the false-branch visibility.
+2. **Feeding at a full hunger bar:** when the vampire is already full but the
+   target still has blood, does feeding continue draining the target or stop?
+   Recommended: force-stop, matching the "force a stop" behaviour used for a
+   depleted target.
 
-Until these are answered, these notes are a feasibility assessment and working
-design, not an approved behaviour specification.
+The revised wishlist settles the earlier questions about UI scope, feed rate,
+unit conversion, depletion, animal/dead handling, failed attempts and the
+criminal route. The two points above are the remaining product choices; the
+rest of this document is the working implementation design.

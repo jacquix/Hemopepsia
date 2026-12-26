@@ -17,8 +17,8 @@
 - `HemopepsiaMod` implements `IMod` and registers a no-op `IWorldReady`
   system (`HemopepsiaSystem`). No gameplay behavior exists yet.
 - `DESIGN.md` records the feasibility assessment and working design for
-  `Hemo Wishlist.txt`; the open questions in it are not yet approved
-  behaviour.
+  `Hemo Wishlist.txt`; the two remaining product details in it are not yet
+  approved behaviour.
 - Default install target: `C:\Games\Kenshi\mods\Hemopepsia` (not auto-enabled
   in `mods.cfg`).
 
@@ -59,11 +59,11 @@ with the shared SDK; no mod code or installed package changed.
 Recorded the planning findings for `Hemo Wishlist.txt` in `DESIGN.md`, based on
 the pinned Meitou v0.51.0 documentation and static inspection of the installed
 v0.51.0 runtime. All four wishlist areas are feasible, but the feature set is
-substantial. The highest-risk points are the new-game checkbox integration,
-vanilla-faithful blood-loss/death handling, and the still-open rate, target
-and crime-policy rules. The document also contains the provisional operating
-model, proposed implementation phases and decisions that must be confirmed
-before implementation.
+substantial. The highest-risk points are the new-game/vampire-start
+integration and vanilla-faithful blood-loss/death handling. The original
+assessment's open rate, target and crime-policy questions were settled by the
+revised wishlist recorded in D4. The document also contains the provisional
+operating model and proposed implementation phases.
 
 Added `DESIGN.md` to the README and AGENTS guide, and clarified that the
 skeleton manifest declares API 3 while the v0.51.0 runtime's API level is 11.
@@ -72,10 +72,32 @@ No code, manifest or packaged binary changed.
 Verification: documentation-only change; `git diff --check` clean and the
 unchanged baseline still passes **2/2 tests**.
 
+## D4 — Revised wishlist alignment
+
+The manually revised `Hemo Wishlist.txt` resolves the previous open questions:
+both UI modes must work; a Yes/No dialogue before scenario selection is an
+accepted alternative to the in-window checkbox (the design now chooses that
+route as likely cheaper, with the checkbox as fallback); vampire skin tone is
+locked to the brightest allowed setting; only organic targets are eligible;
+living organic NPCs use the Kidnap gate and a failed attempt follows the
+failed-kidnapping route; dead organic NPCs always succeed; animals are offered
+feeding only when K.O. or dead and always succeed; full-to-lethal draining
+takes about 20 seconds with a one-to-one normalized hunger gain; depletion is
+the vanilla lethal threshold; and feeding uses the standard Assault route for
+both living and dead targets.
+
+Updated `DESIGN.md` throughout: the provisional model, per-item findings,
+feasibility summary, de-risking spikes, implementation phases and remaining
+product details. The two product details left open are clone visibility in
+non-vampire creation and whether feeding force-stops when the vampire's hunger
+bar is already full. No code, manifest or packaged binary changed.
+Documentation only; the unchanged baseline still passes **2/2 tests**.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-26 | **D4 — Revised wishlist alignment.** Reconciled `DESIGN.md` with the manually edited wishlist: both-mode start prompt, skin-tone lock, organic/dead/animal feed rules, 20-second normalized drain and lethal depletion, failed-kidnap route, standard living/dead Assault reporting; narrowed open details to two choices. Documentation only. |
 | 2026-12-26 | **D3 — Design and feasibility assessment.** Added `DESIGN.md` with wishlist feasibility, technical risks, provisional design, staged plan and open decisions; linked it from README and AGENTS and updated status/API wording. Documentation only; no gameplay implementation. |
 | 2026-12-26 | **D2 — Shared user-level SDK and docs cache.** Moved the canonical SDK/docs to `%LOCALAPPDATA%\Meitou\shared`, removed verified-identical Hemopepsia duplicates (~855 MB saved), updated docs sync/README/AGENTS/SETUP to shared paths. Mod binaries unchanged. |
 | 2026-12-26 | **D1 — Independent minimal Meitou code-mod skeleton.** Created solution, Core/adapter/tests projects, manifest, `.mod` stub, local SDK/docs snapshot and adapted helper scripts. No gameplay behavior yet. |
