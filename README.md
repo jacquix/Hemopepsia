@@ -1,10 +1,8 @@
 # Hemopepsia
 
 Hemopepsia is an independent **Meitou code mod** for Kenshi, targeting Meitou
-**0.51.0**. This repository is a minimal, ready-to-use skeleton: the code mod
-loads, registers one per-world system and packages itself into
-`mod/Hemopepsia`. Its manifest currently declares code-mod API 3 for that
-minimal surface; the v0.51.0 runtime exposes API 11.
+**0.51.0** and code-mod API 11. The repository currently contains the three
+Phase 0 feasibility spikes from `DESIGN.md`; it is not yet the finished mod.
 
 ## Requirements
 
@@ -32,17 +30,23 @@ The build copies the adapter and Core DLLs into `mod/Hemopepsia/`; deployment
 copies that package to the default Meitou mod folder,
 `C:\Games\Kenshi\mods\Hemopepsia`, preserving any existing logs there.
 
-## Shape of the skeleton
+## Current spike build
 
-- `src/Hemopepsia.Core/ModIdentity.cs` — stable id, name and version.
-- `src/Hemopepsia.Meitou/HemopepsiaMod.cs` — `IMod.Initialize`, which registers
-  the system.
-- `src/Hemopepsia.Meitou/HemopepsiaSystem.cs` — no-op `IWorldReady` hook for the
-  first gameplay feature.
+- `src/Hemopepsia.Core/VampireFeedingRules.cs` — pure normalized blood/hunger
+  rate maths with unit tests.
+- `src/Hemopepsia.Meitou/VampireRaceSpike.cs` — late data phase clone of
+  Greenlander as the temporary `Greenlander Vampire` race.
+- `src/Hemopepsia.Meitou/FeedSpikeSystem.cs` — mod-owned task and direct blood
+  drain used to prove the medical death and native Stop paths.
+- `src/Hemopepsia.Meitou/VampireStartPromptSpike.cs` — Harmony prompt on the
+  shared title action plus editor race-list observation.
+- `src/Hemopepsia.Meitou/SpikeCommands.cs` — local console commands
+  `hemo-spike-race`, `hemo-spike-feed` and `hemo-spike-status` for evidence.
 - `mod/Hemopepsia/meitou.json` — manifest (id `hemopepsia`, entry
-  `Hemopepsia.Meitou.HemopepsiaMod`, API 3 for the minimal surface, game range
-  `>=0.51.0 <0.52.0`).
-- `tests/Hemopepsia.Tests/` — identity and manifest tests.
+  `Hemopepsia.Meitou.HemopepsiaMod`, API 11, game range `>=0.51.0 <0.52.0`).
+- `src/Hemopepsia.Meitou/HemopepsiaSystem.cs` is the original unused no-op
+  skeleton hook.
+- `tests/Hemopepsia.Tests/` — identity, manifest and feeding-maths tests.
 
 ## Design status
 

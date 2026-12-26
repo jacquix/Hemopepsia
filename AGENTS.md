@@ -21,7 +21,7 @@ save data, logs or install folder with any other mod.
 - Meitou tools: `%LOCALAPPDATA%\Meitou\versions\0.51.0\meitou-tools.exe`
 - Installed playable mod folder: `C:\Games\Kenshi\mods\Hemopepsia`
 - Package reference: `Meitou.References` **0.51.0**
-- Manifest range: `gameVersion >=0.51.0 <0.52.0`, `apiVersion` 3
+- Manifest range: `gameVersion >=0.51.0 <0.52.0`, `apiVersion` 11
 - Shared per-user tools: `%LOCALAPPDATA%\Meitou\shared` — the .NET 11 SDK is
   `dotnet\dotnet.exe`; versioned docs are `docs\v<version>\`
   (`MEITOU_SHARED_ROOT` or `-SharedRoot` overrides the root).

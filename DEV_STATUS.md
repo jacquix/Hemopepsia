@@ -1,21 +1,25 @@
 # Hemopepsia — Developer Status
 
 > **Snapshot:** 2026-12-26
-> **Phase:** minimal skeleton; feasibility assessment and working design recorded.
+> **Phase:** Phase 0 de-risking spikes implemented and verified headlessly.
 
 ## Current state
 
 - Workspace root: `C:\Projects\Hemopepsia`; local Git repository (`main`), no
   remote configured yet.
 - Code mod pinned to Meitou **0.51.0** (`Meitou.References` 0.51.0,
-  `gameVersion >=0.51.0 <0.52.0`, `apiVersion` 3 for the minimal surface). The
-  v0.51.0 runtime's API level is 11; later hooks will require raising the
-  manifest declaration when they are used.
+  `gameVersion >=0.51.0 <0.52.0`, `apiVersion` 11 for the spike surfaces used).
 - The shared per-user SDK is `%LOCALAPPDATA%\Meitou\shared\dotnet\dotnet.exe`;
   the shared Meitou v0.51.0 docs snapshot (116 files) is at
   `%LOCALAPPDATA%\Meitou\shared\docs\v0.51.0\`.
-- `HemopepsiaMod` implements `IMod` and registers a no-op `IWorldReady`
-  system (`HemopepsiaSystem`). No gameplay behavior exists yet.
+- `HemopepsiaMod` implements `IMod` and `IModDataPhase`. The current build
+  contains the three Phase 0 spikes: one cloned race, a probe feeding task
+  with vanilla blood drain, and a shared new-game vampire prompt with editor
+  observation. These are temporary diagnostic scaffolding, not the finished
+  feature set. The original no-op `HemopepsiaSystem` remains unused.
+- Spike-only local console commands: `hemo-spike-race`, `hemo-spike-feed` and
+  `hemo-spike-status`. Headless evidence transcripts are under the git-ignored
+  local `artifacts/spikes/` folder.
 - `DESIGN.md` records the feasibility assessment and working design for
   `Hemo Wishlist.txt`; all product clarifications received in planning are
   recorded and no product questions remain open.
@@ -110,10 +114,53 @@ remaining work is technical validation and implementation. Documentation only;
 no code, manifest or packaged binary changed. The unchanged baseline still
 passes **2/2 tests**.
 
+## D6 — Phase 0 de-risking spikes
+
+Implemented and verified the three spikes from `DESIGN.md`:
+
+1. **Race clone and persistence.** `IModDataPhase.EditLateData` clones
+   Greenlander (`17-gamedata.quack`) as
+   `hemo-spike-greenlander-vampire` ("Greenlander Vampire"), copies the record
+   and appends it to the original's race group. The live data grew from 55,154
+   to 55,155 records; the original remained present; the editor's actual race
+   list included the clone. A player character spawned with the clone race
+   saved under a temporary `hemo-spike-0f8e44a` folder and, after loading that
+   save in a fresh process, still reported `race=Greenlander Vampire` and
+   `loadoutRace=Greenlander Vampire`.
+2. **Feeding task, vanilla blood loss and native Stop.** The mod-owned task
+   row 1000 uses `ITaskOwner`/`ITaskHandler` and drains the target's
+   `MedicalState.Blood` by the normalized rule. On a full K.O. target with
+   starting/capacity blood `79.6979`, blood was `0.2714` after 301 ticks and
+   the task ended at `-79.9415` after 606 ticks (about 20.2 game seconds).
+   The game produced one `BloodLoss` death event (no killer) on the following
+   tick. Issuing the native `stop` command during another feed ended the task
+   with `TaskEnd.Stopped`; blood stayed at `64.0764` over 65 further ticks.
+3. **Both-mode start prompt and creation hand-off.** A Harmony prefix on the
+   shared `FrontendScreens.TitleAction` shows `Start as a vampire?` through
+   the game's shared confirmation flow. Headless `--ui faithful` and
+   `--ui meitou` runs both showed the YES/NO message, returned to the title
+   on NO, and opened scenario selection with the pending flag on YES. After
+   Begin, the actual editor invoked the observed race-list path with
+   `editor.sawPending=True` and `editor.sawClone=True` in both modes.
+
+Added `VampireFeedingRules` in Core with unit tests for the 20-second
+full-to-lethal drain and equal normalized hunger gain. The adapter now uses
+API 11, reflecting the later hooks used by the spike. These spikes are narrow:
+the feed path assumes a full starting pool as capacity and bypasses target
+selection, the prompt flag is observation-only and not yet consumed by a real
+filter, and no rendered-mode screenshot test was done.
+
+Verification: solution builds clean (0 warnings, 0 errors), **4/4 tests**
+pass, `meitou-tools mod-check` on Opportunix for 120 ticks passes, and the
+three headless game evidence runs completed without mod faults. The temporary
+save was copied to the ignored local artifact folder and removed from the
+user's save list. No other mod folder or persistent user save was reused.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-26 | **D6 — Phase 0 de-risking spikes.** Added one cloned race with editor/save-load evidence, a task-based blood-drain/death/Stop probe, and the shared title Yes/No prompt with both-mode creation observation; added pure feeding maths plus tests and raised the manifest to API 11. Temporary spike scaffolding, not the finished feature set. |
 | 2026-12-26 | **D5 — Clone visibility and continued feeding clarifications.** `DESIGN.md` now restricts vampire clones to explicit vampire creation and allows feeding to continue at a full hunger bar with no further vampire effect and unchanged target blood loss. Closed the remaining planning questions. Documentation only. |
 | 2026-12-26 | **D4 — Revised wishlist alignment.** Reconciled `DESIGN.md` with the manually edited wishlist: both-mode start prompt, skin-tone lock, organic/dead/animal feed rules, 20-second normalized drain and lethal depletion, failed-kidnap route, standard living/dead Assault reporting; narrowed open details to two choices. Documentation only. |
 | 2026-12-26 | **D3 — Design and feasibility assessment.** Added `DESIGN.md` with wishlist feasibility, technical risks, provisional design, staged plan and open decisions; linked it from README and AGENTS and updated status/API wording. Documentation only; no gameplay implementation. |

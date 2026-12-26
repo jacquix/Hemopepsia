@@ -68,10 +68,9 @@ Meitou and Faithful modes must work, and the cheaper route is to be chosen.
 
 **Chosen route: the Yes/No dialogue before scenario selection.** It avoids
 placing and maintaining a new control inside two different scenario-picker
-implementations. The shared front-end confirmation flow is the first candidate
-for presenting it in both modes. Phase 0 must prove that route; if it is not
-actually cheaper or does not work in both modes, fall back to a checkbox in
-each new-game window.
+implementations. The shared front-end confirmation flow presents it in both
+modes. Phase 0 verified that route headlessly in Meitou and Faithful modes, so
+the checkbox fallback is not needed.
 
 There is no general documented public hook for arbitrary title/new-game UI.
 Key actions and mod frame callbacks do not run over the title screen, so they
@@ -270,11 +269,11 @@ witness rules.
 
 ## Cross-cutting constraints
 
-- **API level:** the scaffold manifest currently declares code-mod API 3. The
-  v0.51.0 runtime's API level is 11, and newer hooks (for example the spawn
-  observer) arrived after 3. Raise `apiVersion` to match the surface actually
-  used and update the README/status wording at that time. The API-3 skeleton
-  remains valid.
+- **API level:** the scaffolding manifest originally declared API 3. The
+  Phase 0 spike build now uses later hooks (including `IModDataPhase`,
+  `AddConsoleCommand` and `ITaskOwner`), so the manifest declares API 11 to
+  match the v0.51.0 runtime. Keep the declaration aligned with the surface
+  actually used.
 - **Public surface versus runtime internals:** documented mod hooks are the
   first choice. Cloning/filtering, the native title dialog and some medical
   integration reach members beyond the documented mod extension surface
@@ -300,20 +299,35 @@ witness rules.
 
 ## Proposed implementation order
 
-### Phase 0 — De-risking spikes
+### Phase 0 — De-risking spikes (passed headlessly, 2026-12-26)
 
-1. Add one cloned race in a data phase and prove it appears in character
-   creation, saves and reloads without changing the original.
-2. Prove a feeding task can lower blood to a normal `BloodLoss` death with
-   one death report, follows the full-to-lethal rate, and the native Stop
-   action ends it cleanly.
-3. Show and answer the "Start as a vampire? [Yes/No]" prompt before starting
-   scenario selection in both Meitou and Faithful modes, and carry its answer
-   into creation. If this is not the cheaper working route, spike the checkbox
-   fallback instead.
+1. **Race clone: passed.** The late data pass added
+   `hemo-spike-greenlander-vampire` ("Greenlander Vampire"), copied from
+   `17-gamedata.quack`, and appended it to the original's race group. The
+   live merged database grew by one record, the original remained present,
+   and the actual creation editor returned the clone among its playable
+   races. A player spawned with that race saved and, after loading the save in
+   a fresh process, still reported `race=Greenlander Vampire` and
+   `loadoutRace=Greenlander Vampire`.
+2. **Feeding task: passed.** An owned task row (1000) lowered a full, K.O.
+   target's vanilla blood from `79.6979` to `0.2714` over 301 ticks and to
+   `-79.9415` over 606 ticks, ending at the lethal boundary. The game reported
+   exactly one `BloodLoss` death, with no killer, on the next tick. The native
+   Stop command ended the same task with reason `Stopped`; after 65 further
+   ticks the target's blood was still `64.0764`.
+3. **Start prompt: passed in both UI modes.** In both `--ui faithful` and
+   `--ui meitou`, clicking the title's New Game opened the shared message
+   screen with the YES/NO buttons. NO returned to the title with no pending
+   flag; YES opened scenario selection with the pending flag set. Clicking
+   Begin reached the character editor and the probe observed both the pending
+   flag and the cloned race in the editor's race list in both modes.
 
-These are go/no-go checks for the detailed design; do not build the complete
-mod around untested assumptions in these three places.
+The spikes are deliberately narrow: the clone is one base race, the feed
+spike assumes the target starts at full blood and bypasses the Kidnap/target
+selection paths, and the prompt only carries an unconsumed probe flag. The
+production implementation still has to replace those probes with the full
+general rules, persist/clear creation state at the right points, and verify
+rendering and UI outside the `--no-gpu` headless path.
 
 ### Phase 1 — Data and rules
 
