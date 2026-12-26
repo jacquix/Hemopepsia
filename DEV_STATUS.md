@@ -17,8 +17,8 @@
 - `HemopepsiaMod` implements `IMod` and registers a no-op `IWorldReady`
   system (`HemopepsiaSystem`). No gameplay behavior exists yet.
 - `DESIGN.md` records the feasibility assessment and working design for
-  `Hemo Wishlist.txt`; the two remaining product details in it are not yet
-  approved behaviour.
+  `Hemo Wishlist.txt`; all product clarifications received in planning are
+  recorded and no product questions remain open.
 - Default install target: `C:\Games\Kenshi\mods\Hemopepsia` (not auto-enabled
   in `mods.cfg`).
 
@@ -90,13 +90,31 @@ Updated `DESIGN.md` throughout: the provisional model, per-item findings,
 feasibility summary, de-risking spikes, implementation phases and remaining
 product details. The two product details left open are clone visibility in
 non-vampire creation and whether feeding force-stops when the vampire's hunger
-bar is already full. No code, manifest or packaged binary changed.
+bar is already full; both were resolved by the user's clarifications in D5. No
+code, manifest or packaged binary changed.
 Documentation only; the unchanged baseline still passes **2/2 tests**.
+
+## D5 — Clone visibility and continued feeding clarifications
+
+Recorded the user's final planning clarifications. Vampire clone races are
+offered only for explicit vampire creation and must be excluded from ordinary
+creation, surgeon, recruit and every other race picker. Feeding continues when
+the vampire's hunger bar is already full: the bar remains capped at 100% with
+no further vampire effect, while the target's normal blood-loss drain and
+rules continue unchanged.
+
+Updated `DESIGN.md` throughout: the summary, provisional model, race-clone and
+feeding findings, verification coverage, implementation phases and the final
+product-details section. No product questions remain open from planning; the
+remaining work is technical validation and implementation. Documentation only;
+no code, manifest or packaged binary changed. The unchanged baseline still
+passes **2/2 tests**.
 
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-26 | **D5 — Clone visibility and continued feeding clarifications.** `DESIGN.md` now restricts vampire clones to explicit vampire creation and allows feeding to continue at a full hunger bar with no further vampire effect and unchanged target blood loss. Closed the remaining planning questions. Documentation only. |
 | 2026-12-26 | **D4 — Revised wishlist alignment.** Reconciled `DESIGN.md` with the manually edited wishlist: both-mode start prompt, skin-tone lock, organic/dead/animal feed rules, 20-second normalized drain and lethal depletion, failed-kidnap route, standard living/dead Assault reporting; narrowed open details to two choices. Documentation only. |
 | 2026-12-26 | **D3 — Design and feasibility assessment.** Added `DESIGN.md` with wishlist feasibility, technical risks, provisional design, staged plan and open decisions; linked it from README and AGENTS and updated status/API wording. Documentation only; no gameplay implementation. |
 | 2026-12-26 | **D2 — Shared user-level SDK and docs cache.** Moved the canonical SDK/docs to `%LOCALAPPDATA%\Meitou\shared`, removed verified-identical Hemopepsia duplicates (~855 MB saved), updated docs sync/README/AGENTS/SETUP to shared paths. Mod binaries unchanged. |

@@ -1,7 +1,7 @@
 # Hemopepsia — Design and Feasibility Notes
 
-> **Status:** planning record revised against the manually edited wishlist,
-> 2026-12-26. No gameplay implementation yet.
+> **Status:** planning record revised against the manually edited wishlist
+> and its clarifications, 2026-12-26. No gameplay implementation yet.
 > **Requirements:** `Hemo Wishlist.txt`.
 > **Basis:** the pinned Meitou v0.51.0 documentation and inspection of the
 > installed v0.51.0 runtime assemblies. This is static investigation, not an
@@ -21,7 +21,7 @@ wrong shape.
 | Area | Feasibility | Main cost or risk |
 | --- | --- | --- |
 | Vampire-start choice | Feasible | Both UI modes must work; the pre-selection Yes/No prompt is the chosen cheaper route and needs a spike. |
-| Race clones, creation filter and skin-tone lock | Feasible | Record cloning and clamping are supported; hiding clones outside vampire creation and keeping the tone locked through every editor path need care. |
+| Race clones, creation filter and skin-tone lock | Feasible | Record cloning and clamping are supported; exposing clones only in explicit vampire creation and keeping the tone locked through every editor path need care. |
 | Blood hunger and food lockout | Feasible | Race-level food gating; the effect on every eating path needs in-game tests. |
 | Feed action, chance and cancellation | Feasible | Needs a real character task and alignment with the game's Kidnap eligibility; the rules are now specified. |
 | Constant blood drain to vanilla death | Feasible with a spike | The wishlist now supplies the rate (full to lethal in about 20 s); medical, KO and death integration is the hard part. |
@@ -29,8 +29,8 @@ wrong shape.
 
 ## Provisional operating model
 
-The following is the working interpretation for planning. The two product
-choices still open are listed under "Remaining product details" at the end.
+The following is the working interpretation for planning, incorporating all
+product clarifications received so far.
 
 - A vampire is a character whose race is one of Hemopepsia's cloned vampire
   races. That race identity is the persistent marker; there is no separate
@@ -52,6 +52,11 @@ choices still open are listed under "Remaining product details" at the end.
   Kidnap gate and chance, while dead organic NPCs and incapacitated animals
   succeed unconditionally. Blood depletion means reaching the vanilla lethal
   threshold, below zero.
+- Vampire clones are offered only for explicit vampire creation, never for
+  ordinary creation, surgeons, recruits or other race pickers.
+- Feeding continues when the vampire's hunger bar is already full. The bar
+  stays capped at 100% with no further vampire effect, while the target's
+  normal blood-loss drain continues unchanged.
 
 ## Findings by wishlist item
 
@@ -123,10 +128,12 @@ proven.
   list when the allowlist finds no match. Any integration must guard that case
   and fail closed (offer no vampire choices and report the problem) rather than
   unexpectedly offer every race.
-- A normal playable clone would also appear in non-vampire creation, surgeon
-  and recruit pickers. If clones must be invisible unless vampire start is
-  chosen, the playable-race list needs an additional filter in addition to the
-  creation allowlist.
+- **Offer vampire clones only for explicit vampire creation.** Exclude them
+  from ordinary creation, surgeon, recruit and every other race-picker path,
+  and do not add them to NPC spawn pools. The explicit vampire creation
+  allowlist is the only place they may be selected. Because the clones must
+  still be present in an editor race group to be offered there, the general
+  playable-race list needs an additional filter alongside that allowlist.
 - The clone must be present in the race group(s) used by the character editor.
   It should not be added to faction, squad or NPC spawn pools unless NPC
   vampires are specifically wanted.
@@ -209,6 +216,11 @@ agree with the game's existing Kidnap and medical paths.
   pool restores 1% of the vampire's bar. With hunger on its 0-3 scale, 100%
   restoration is 3 hunger points, so the full-pool example is 0.15 hunger
   points per second over 20 seconds.
+- **A full hunger bar does not stop feeding.** Cap the vampire's hunger at 100%
+  (3 points); beyond that the feed gives the vampire no further effect. Keep
+  draining the target at the same rate and under the same normal blood-loss
+  rules until the vampire cancels with Stop or the target reaches the depleted
+  threshold.
 - **Depletion means the vanilla lethal threshold, not zero blood.** Zero is in
   the loss-of-consciousness region in v0.51.0. Continue feeding a living target
   until it crosses the normal lethal threshold, then force-stop. For a target
@@ -227,10 +239,7 @@ Changing the blood property or using the script/debug blood setter alone does
 not establish the full outcome. Vanilla needs to pass through unconsciousness,
 the `BloodLoss` death report, notices, death observers and cleanup once, with
 no double death and no orphaned feed state. A short spike must demonstrate
-this path before the full task is built. When the vampire's hunger reaches
-full, whether the feed stops or continues draining a target with nothing left
-to gain is still an open behavior detail; force-stopping at full hunger is the
-proposed default.
+this path before the full task is built.
 
 ### 5. Crime, witnesses and aggression
 
@@ -285,8 +294,9 @@ witness rules.
 - **Verification:** `mod-check` proves loading/declaration only. The new-game
   prompt in both UI modes, right-click row, cancellation, food lockout, skin
   tone lock (including reset/randomise/import and race or gender switches),
-  the 20-second drain, blood thresholds, death event and witness reaction need
-  in-game checks, plus save/reload and mod-removal tests.
+  clone absence outside explicit vampire creation, continued draining at full
+  hunger, the 20-second drain, blood thresholds, death event and witness
+  reaction need in-game checks, plus save/reload and mod-removal tests.
 
 ## Proposed implementation order
 
@@ -315,7 +325,8 @@ skin-tone limit lookup and the pure eligibility/rate/conversion rules in Core.
 Add the chosen vampire-start prompt, pending-start state, creation allowlist,
 skin-tone lock and clean reset/cancel behaviour. Verify all eligible starting
 humans become vampire races at the brightest allowed tone while starting
-animals are not converted.
+animals are not converted, and verify clones appear in no non-vampire race
+picker.
 
 ### Phase 3 — Hunger replacement
 
@@ -326,8 +337,8 @@ normal hunger drain and starvation.
 
 Add the menu row, command and task, walk-to-target, the per-target-class
 chance/success rule and failed-kidnap route, the 20-second drain and equal
-hunger conversion, target validation, all stop conditions and the normal
-R/Stop path.
+hunger conversion, continued draining at a full hunger bar, target validation,
+all stop conditions and the normal R/Stop path.
 
 ### Phase 5 — Crime and reactions
 
@@ -338,20 +349,19 @@ targets.
 ### Phase 6 — Hardening
 
 Cover base and modded organic races, mixed selections, saves, removed mods,
-determinism, live play, both UI modes and the remaining product details below.
+determinism, live play, both UI modes and the confirmed product details below.
 
-## Remaining product details
+## Confirmed product details
 
-1. **Clone visibility outside vampire creation:** should vampire clones be
-   hidden from ordinary creation, surgeon and recruit pickers when "Start as
-   a vampire" is false? Recommended: yes; only vampire creation should offer
-   them. The revised wishlist does not state the false-branch visibility.
-2. **Feeding at a full hunger bar:** when the vampire is already full but the
-   target still has blood, does feeding continue draining the target or stop?
-   Recommended: force-stop, matching the "force a stop" behaviour used for a
-   depleted target.
+1. **Clone visibility:** offer vampire clones only for explicit vampire
+   creation. They are excluded from ordinary creation, surgeon, recruit and
+   every other race picker.
+2. **Feeding at a full hunger bar:** allow feeding to continue. A full vampire
+   can still drain a target; the hunger bar stays at 100% with no additional
+   vampire effect, and the target's normal blood-loss logic applies unchanged.
 
-The revised wishlist settles the earlier questions about UI scope, feed rate,
-unit conversion, depletion, animal/dead handling, failed attempts and the
-criminal route. The two points above are the remaining product choices; the
-rest of this document is the working implementation design.
+The revised wishlist and these clarifications settle the earlier questions
+about UI scope, clone visibility, feed rate, unit conversion, depletion,
+full-hunger continuation, animal/dead handling, failed attempts and the
+criminal route. No product questions remain open from planning; the remaining
+work is technical validation and implementation.
