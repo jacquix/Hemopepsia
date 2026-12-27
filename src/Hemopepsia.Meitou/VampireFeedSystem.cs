@@ -26,7 +26,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     private const float FeedReach = 3.0f;
     private const long CrimeRefreshTicks = 15;
     private const long RetryApproachTicks = 15;
-    private const string FeedingClipName = "eat";
+    private const string FeedingClipName = "medic";
 
     private enum FeedPhase
     {

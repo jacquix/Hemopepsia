@@ -34,8 +34,10 @@
   hunger-tiered attribute/skill bonus, always-present status effect, unique
   victim feeding progression and a saved per-feeder victim ledger. The skill
   group is hidden for non-vampires in both stats-window UIs.
-- D12 adds the existing `eat` animation to the feeding phase through
-  `CharacterCold.ModClip`; the floating progress bar was not added.
+- D12 added a feeding animation through `CharacterCold.ModClip`; D13 replaced
+  its `eat` clip with the kneeling `medic` clip after in-game feedback. The
+  floating progress bar was not added. A bespoke feeding animation is a
+  shelved future addition.
 - `DESIGN.md` records the feasibility assessment and working design for
   `Hemo Wishlist.txt`; all product clarifications received in planning are
   recorded and no product questions remain open.
@@ -388,10 +390,35 @@ headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
 installed build is refreshed. In-game visual alignment is left to the user's
 adjustment pass.
 
+## D13 — Kneeling medic placeholder and shelved bespoke animation
+
+The user confirmed that the `eat` animation starts and stops as intended, but
+its standing pose is meant for a victim tied at prisoner-pole height and read
+as feeding above a downed target. They chose the existing first-aid kneel for
+now and asked for the bespoke animation to be recorded as a potential future
+addition.
+
+- Changed only `VampireFeedSystem.FeedingClipName` from `eat` to `medic`. The
+  same `ModClip` set/refresh/cleanup path now forces the base game's looping
+  whole-body `medic` kneel during the feeding phase.
+- The `medic` clip is used by first aid while kneeling beside a downed patient.
+  It replaces the standing `eat` pose and may read partly as treatment; visual
+  confirmation is pending.
+- Recorded in `DESIGN.md` under "Potential future additions" that a bespoke
+  kneeling bite/drink animation is shelved. It would need a custom
+  animation-only Ogre skeleton clip and `ANIMATION_FILE` links plus rig checks.
+  The native pick-up/carry/drop alternative was investigated and is not planned
+  now; the floating progress bar remains unnecessary.
+
+Verification: clean build (0 warnings, 0 errors), **51/51 tests** pass, and
+headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
+installed build is refreshed.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | **D13 — Kneeling feeding placeholder.** Switched the feeding `ModClip` from `eat` to the existing first-aid `medic` kneel after visual feedback; documented the bespoke animated bite as a shelved future addition. No task logic, tests, or progress-bar changes. |
 | 2026-12-27 | **D12 — Feeding animation.** Extended the Feed task's feeding phase with `ModClip("eat", …)`, refreshes it each tick, and clears only our applied clip on finish, native task end or removal. No progress bar or new animation assets. Build, 51/51 tests and headless mod-check green. |
 | 2026-12-27 | **D11 — Vampirism skill.** Registered the grouped Thievery-column skill with its full/half/no hunger tiers, 11 cumulative Scale targets, always-present status effect, successful-feed progression calibrated to four new victims for level one, lasting-id ledger for per-feeder victim deduplication, and non-vampire stats-UI hiding. Added persistence schema and 15 rule tests. |
 | 2026-12-27 | **D10 — Creation note item.** Added the `Tech Hunter's Notes: Hemopepsia` item cloned from a Wanted note with its description embedded from the root text file, plus a finish-creation hook granting one note to the initial player vampire. Added identity tests and note diagnostics; build, 36/36 tests and headless mod-check green. |

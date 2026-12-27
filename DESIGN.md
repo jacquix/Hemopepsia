@@ -391,14 +391,19 @@ vampire is and trained by successful feeding.
 
 ## Feeding animation (added 2026-12-27)
 
-The user requested visual feedback for the feeding state, then chose the
-existing `eat` animation without the optional floating progress bar.
+The user requested visual feedback for the feeding state. The `eat` clip was
+tried first and triggered/stopped correctly, but its standing pose fits a
+prisoner at pole height rather than a target on the ground. The current clip is
+the base game's `medic` animation, the looping first-aid kneel; a bespoke
+feeding animation is recorded below as a shelved future addition. The optional
+floating progress bar was not added.
 
 - During the feeding phase, `VampireFeedSystem.UpdateFeeding` sets the actor's
-  `CharacterCold.ModClip` to `new ModClip("eat", world.Tick + 1)` on every tick
-  while the feed is draining. `eat` is the base game's looping,
-  whole-body `cannibaleating` clip used by its eating actions. It needs no new
-  skeleton animation asset.
+  `CharacterCold.ModClip` to `new ModClip("medic", world.Tick + 1)` on every
+  tick while the feed is draining. `medic` is the base game's looping
+  whole-body first-aid kneel used when treating a patient on the ground. It
+  needs no new skeleton animation asset and may read as first aid as much as
+  feeding, which is acceptable for the current placeholder.
 - The forced clip starts with the first drain tick and loops while feeding
   continues; normal approach movement still uses its own animations.
 - The active feed remembers the exact `ModClip` it applied. `Finish`,
@@ -408,6 +413,16 @@ existing `eat` animation without the optional floating progress bar.
 - `ModClip` affects the displayed pose only; it does not move the simulated
   character, change reach, or add save data. The actor's target stays at the
   normal feeding position, so the visual fit is left for in-game adjustment.
+
+## Potential future additions (not implemented)
+
+- **Bespoke feeding animation:** a custom kneeling bite/drink pose that clearly
+  reads as vampiric feeding from a downed target. Shelved on 2026-12-27 after
+  choosing the existing `medic` loop for now. It would require authoring an
+  animation-only Ogre skeleton clip, an `ANIMATION_FILE` record linked to the
+  applicable races, and skeleton/rig compatibility checks. The native
+  pick-up/carry/drop sequence was investigated as an alternative but is not
+  planned now.
 
 ## Cross-cutting constraints
 
@@ -543,15 +558,16 @@ determinism, live play, both UI modes and the confirmed product details below.
    effect is shown on vampires even at level 0. One new victim gives the same
    game-curve gain, calibrated so four fresh level-0 victims reach level 1;
    repeated feeding on the same victim by the same feeder gives no further XP.
-7. **Feeding animation (2026-12-27):** play the existing looping `eat` clip on
-   the feeding actor during the feeding phase, with no floating progress bar.
-   The target's Blood bar and the actor's Hunger bar remain the numeric
-   feedback; visual alignment of the clip is for the in-game test pass.
+7. **Feeding animation (2026-12-27):** play the existing looping first-aid
+   kneel (`medic`) on the feeding actor during the feeding phase, with no
+   floating progress bar. The target's Blood bar and the actor's Hunger bar
+   remain the numeric feedback. A bespoke feeding animation is a shelved
+   future addition.
 
 The revised wishlist and these clarifications settle the earlier questions
 about UI scope, clone visibility, feed rate, unit conversion, depletion,
 full-hunger continuation, animal/dead handling, failed attempts and the
 criminal route. The later pickup-eligibility clarification above is also
 settled, as are sun exposure, the creation note and Vampirism. No product
-questions remain open. The feeding animation is implemented and awaiting the
-user's in-game adjustment test.
+questions remain open. The `medic` feeding-animation placeholder is implemented
+and awaiting in-game visual confirmation; the bespoke animation is shelved.

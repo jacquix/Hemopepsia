@@ -7,7 +7,7 @@ Initial in-game feeding and Assault testing passed; continued in-game
 verification and bugfixing are in progress. The daytime vampire sun-exposure
 status effect, the creation note item and the Vampirism skill are implemented
 and awaiting their in-game checks. The feeding state forces the existing
-`eat` animation on the actor.
+kneeling `medic` placeholder animation on the actor.
 
 ## Requirements
 
@@ -49,8 +49,8 @@ copies that package to the default Meitou mod folder,
   vampire races.
 - `src/Hemopepsia.Meitou/VampireFeedSystem.cs` — Feed task walk/approach,
   pickup-eligibility matching, Kidnap chance/failed reaction where applicable,
-  blood-to-hunger transfer, depletion, the feeding `eat` animation, native Stop
-  cleanup and standard Assault reporting.
+  blood-to-hunger transfer, depletion, the feeding `medic` placeholder
+  animation, native Stop cleanup and standard Assault reporting.
 - `src/Hemopepsia.Meitou/VampireUiExtension.cs` — right-click Feed row and the
   cached snapshot/menu data used by its eligibility check.
 - `src/Hemopepsia.Meitou/SunExposureSystem.cs` — the `Sun Exposure` status
