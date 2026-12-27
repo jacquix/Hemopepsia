@@ -1,7 +1,7 @@
 # Hemopepsia — Design and Feasibility Notes
 
-> **Status:** phases 1–6 implemented in code. Initial in-game feeding/Assault
-> testing passed; bugfixing continues from 2026-12-27 feedback.
+> **Status:** phases 1–6 and the 2026-12-27 sun-exposure feature are implemented
+> in code. Initial in-game feeding/Assault testing passed; bugfixing continues.
 > **Requirements:** `Hemo Wishlist.txt`.
 > **Basis:** the pinned Meitou v0.51.0 documentation and inspection of the
 > installed v0.51.0 runtime assemblies. This is static investigation, not an
@@ -20,11 +20,12 @@ wrong shape.
 
 ## Implementation status
 
-Phases 1–6 below are implemented in code. The production classes replace the
-Phase 0 probe names. The verified state at this point is: clean build,
-**17/17 unit tests**, and a headless `meitou-tools mod-check` on Opportunix for
-120 ticks. The user's initial in-game test confirmed feeding and the Assault
-trigger work. The remaining work is the in-game verification/bugfixing pass.
+Phases 1–6 and the sun-exposure feature below are implemented in code. The
+production classes replace the Phase 0 probe names. The verified state at this
+point is: clean build, **34/34 unit tests**, and a headless `meitou-tools
+mod-check` on Opportunix for 120 ticks. The user's initial in-game test
+confirmed feeding and the Assault trigger work. The remaining work is the
+in-game verification/bugfixing pass.
 
 | Area | Feasibility | Main cost or risk |
 | --- | --- | --- |
@@ -34,6 +35,7 @@ trigger work. The remaining work is the in-game verification/bugfixing pass.
 | Feed action, chance and cancellation | Feasible | Needs a real character task and alignment with the game's Kidnap eligibility; the rules are now specified. |
 | Constant blood drain to vanilla death | Feasible with a spike | The wishlist now supplies the rate (full to lethal in about 20 s); medical, KO and death integration is the hard part. |
 | Criminal and witnessed behaviour | Feasible | Reuse the standard Assault and witness paths for living and dead targets; reactions still need integration. |
+| Daytime sun exposure for vampire players | Feasible | Register a derived status effect and tick the vanilla acid-rain part damage against weather protection. |
 
 ## Provisional operating model
 
@@ -282,6 +284,39 @@ witness rules.
   witness systems. A silent legal flag alone would not make feeding feel like
   the aggressive act the wishlist describes.
 
+## Sun exposure (added 2026-12-27)
+
+A separate daytime hazard, unrelated to the original wishlist: the vampire
+player's exposed body burns in sunlight like unprotected acid rain. The user
+supplied the following decisions:
+
+- **Scope:** only loaded, living, player-owned characters whose race is one of
+  the `hemopepsia.vampire.` clone races. No NPC and no non-vampire player
+  character receives the effect or damage. Do not copy acid-rain racial
+  immunity, so a Hiver vampire burns too. Armor is ignored for now.
+- **Exposure:** daytime (`world.Daytime`) plus direct sky exposure. Use the
+  weather system's outdoor test and require `Shelter.None`, so roofs and
+  enclosed structures protect without a geometry test of our own.
+- **Damage:** call the vanilla `MedicalState.AcidRain(dt, protection,
+  constants)` helper with the computed protection. This gives every eligible
+  limb/body part the acid-rain touch-burn behaviour instead of inventing a
+  separate health path. Apply the same DamageTaken time scale as the weather
+  system and bracket the call with the environment health observers.
+- **Status effect:** register `hemopepsia.sun_exposure`, name `Sun Exposure`,
+  tone Bad, one stack with Refresh, tagged `derived` and `no-cure`. While
+  exposed, refresh it with a short 0.01-game-hour duration; remove it when not
+  exposed. The effect is the HUD/tooltip state; the tick system applies damage.
+  It saves through the ordinary status-effect STATS fields, so no new
+  persistence shape is needed.
+- **Protection:** define `P` as acid-rain protection, where damage is multiplied
+  by `1 - P`. Take the strongest applicable factor:
+  - clouds: `0.40 * clamp(WeatherState.CloudDensity, 0, 1)`;
+  - rain: `0.40` when the current weather state has `Rain > 0`;
+  - Deadlands: `0.80` (a region table, matched case-insensitively).
+  - No protection is `0`. The weather sample comes from the current frame's
+    `WeatherState`; the region is cached per player from `RegionNameAt`, with
+    the current weather region as fallback.
+
 ## Cross-cutting constraints
 
 - **API level:** the scaffolding manifest originally declared API 3. The
@@ -395,6 +430,12 @@ determinism, live play, both UI modes and the confirmed product details below.
    plain Pick Up targets need no roll. Dead organic targets keep their existing
    unconditional availability, and friendly/player-faction characters are
    excluded.
+4. **Sun exposure (2026-12-27):** only player-owned Hemopepsia vampires burn
+   in direct daytime sunlight, using vanilla acid-rain part damage with no
+   race immunity or armor. Reduce that damage by the strongest of cloud cover
+   (`0.40 × cloud density`), rain (`0.40`), and the Deadlands (`0.80`), with
+   no additive stacking. This is a separate addition, not retroactive vampire
+   wishlist functionality.
 
 The revised wishlist and these clarifications settle the earlier questions
 about UI scope, clone visibility, feed rate, unit conversion, depletion,

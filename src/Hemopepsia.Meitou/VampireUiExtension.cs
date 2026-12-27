@@ -9,6 +9,7 @@ namespace Hemopepsia.Meitou;
 internal static class HemopepsiaRuntime
 {
     public static VampireFeedSystem? Feed;
+    public static SunExposureSystem? Sun;
 }
 
 internal static class VampireUiCache

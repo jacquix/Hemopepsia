@@ -1,7 +1,7 @@
 # Hemopepsia — Developer Status
 
 > **Snapshot:** 2026-12-27
-> **Phase:** full implementation in code; initial in-game feeding/Assault test passed; pickup-eligibility revision under verification.
+> **Phase:** full implementation plus daytime sun exposure in code; build, tests and headless load check green; in-game verification pending.
 
 ## Current state
 
@@ -24,6 +24,9 @@
   the Assault trigger when feeding succeeded worked well. Their follow-up
   requested pick-up-based Feed availability for down/asleep human NPCs
   (excluding friendly and player-faction characters), implemented in D8.
+- D9 adds a separate daytime sun-exposure hazard for player-owned Hemopepsia
+  vampires: a Bad status effect plus vanilla acid-rain part damage, scaled by
+  cloud cover, rain and a Deadlands regional protection factor.
 - `DESIGN.md` records the feasibility assessment and working design for
   `Hemo Wishlist.txt`; all product clarifications received in planning are
   recorded and no product questions remain open.
@@ -228,10 +231,50 @@ Verification: build clean (0 warnings, 0 errors), **17/17 tests** pass,
 headless `meitou-tools mod-check` on Opportunix for 120 ticks passes, and the
 installed build is refreshed for the next in-game check.
 
+## D9 — Daytime sun exposure for player vampires
+
+Implemented the user's subsequent standalone request: while outside in
+daytime, the player's vampire burns like unprotected acid rain. The final
+decisions were confirmed after a planning-only pass:
+
+- **Scope:** only loaded, living player-owned characters whose race id is a
+  `hemopepsia.vampire.` clone. No NPC or non-vampire player character receives
+  the effect or damage. No acid-rain racial immunity is copied, so Hiver
+  vampires are affected. Armor is ignored.
+- **Exposure:** require `World.Daytime`, `World.Sight.Outdoors(slot)`, and
+  `World.Shelters.At(world, position) == Shelter.None` (direct sky, not a roof
+  or enclosed structure).
+- **Damage:** call `MedicalState.AcidRain(dt, protection, constants)` with the
+  same DamageTaken time scaling as native weather, bracketed by
+  `HealthObservers.Before/After(..., HealthChangeKind.Environment)`. This
+  uses vanilla acid-rain part/blunt behaviour rather than a separate HP path.
+- **Status effect:** registered `hemopepsia.sun_exposure` ("Sun Exposure"),
+  Bad tone, Refresh with one stack, `derived` + `no-cure` tags, description
+  and no stat modifiers. While exposed it is refreshed for 0.01 game hours;
+  otherwise removed. It persists through vanilla STATS status-effect fields,
+  so no new saved schema is introduced.
+- **Protection:** `P` is passed through the acid-rain helper's existing
+  `1 - P` multiplier, and the strongest applicable source wins:
+  clouds `0.40 × clamp(CloudDensity,0,1)`, rain `0.40` when
+  `WeatherState.Rain > 0`, and Deadlands `0.80`. The frame-side
+  `ModFrame.Weather` state supplies clouds/rain; `RegionNameAt` supplies a
+  per-player region with the weather region as fallback. Other reduced-sun
+  regions can be added to the regional table; Deadlands is the named base
+  case.
+
+Added `SunExposureRules` in Core with tests for the exposure predicate and
+protection math, `SunExposureSystem` plus a frame-side weather cache, the
+status-effect registration, and sun diagnostics appended to `hemo-debug-status`.
+
+Verification: clean build (0 warnings, 0 errors), **34/34 tests** pass, and
+headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
+installed build is refreshed. In-game confirmation is still pending.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | **D9 — Daytime sun exposure for player vampires.** Registered the derived "Sun Exposure" status effect and added a sun-exposure tick system applying vanilla acid-rain part damage to player-owned Hemopepsia vampires only; clouds, rain and Deadlands protection use the agreed max-combination formula. Added pure rules/tests and status diagnostics. |
 | 2026-12-27 | **D8 — Pick-up-based Feed availability.** Expanded living NPC Feed rows to down/asleep pick-up candidates outside the player's faction and non-friendly targets, rolling only where Kidnap is offered; plain Pick Up feeds with no roll. Updated policy, UI, live validation and tests. |
 | 2026-12-26 | **D7 — Full implementation in code.** Added full race cloning/visibility and creation flow, skin-tone lock, food lockout, Feed task/menu/chance/blood-hunger/death/crime logic, pure rules and tests; removed spike probes. Build, 15/15 tests and headless mod-check green; in-game verification pending. |
 | 2026-12-26 | **D6 — Phase 0 de-risking spikes.** Added one cloned race with editor/save-load evidence, a task-based blood-drain/death/Stop probe, and the shared title Yes/No prompt with both-mode creation observation; added pure feeding maths plus tests and raised the manifest to API 11. Temporary spike scaffolding, not the finished feature set. |

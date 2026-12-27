@@ -29,8 +29,9 @@ internal static class HemopepsiaCommands
     public static string Status(ConsoleCommandContext context)
     {
         string feed = HemopepsiaRuntime.Feed?.Describe() ?? "feed=unavailable";
+        string sun = HemopepsiaRuntime.Sun?.Describe() ?? "sun=unavailable";
         return FormattableString.Invariant(
-            $"{feed};creation.pending={VampireCreation.Pending};creation.active={VampireCreation.Active}");
+            $"{feed};{sun};creation.pending={VampireCreation.Pending};creation.active={VampireCreation.Active}");
     }
 
     public static string Races(GameDatabase data)

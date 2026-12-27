@@ -20,10 +20,15 @@ public sealed class HemopepsiaMod : IMod, IModDataPhase
     public void Initialize(ModContext context)
     {
         context.Harmony.PatchAll(typeof(HemopepsiaMod).Assembly);
+        SunExposureSystem.Register(context);
         context.AddJobType(VampireFeedSystem.Row, "Feed");
         context.AddSystem(
             ModIdentity.Id,
             _ => new VampireFeedSystem(context.Data, context.RngPurpose),
+            SystemAnchor.End);
+        context.AddSystem(
+            ModIdentity.Id + ".sun-exposure",
+            _ => new SunExposureSystem(),
             SystemAnchor.End);
         context.AddUi(new VampireUiExtension());
         context.AddFrame(
@@ -31,6 +36,7 @@ public sealed class HemopepsiaMod : IMod, IModDataPhase
             {
                 VampireUiCache.Snapshot = frame.Snapshot;
                 VampireUiCache.ContextMenu = frame.Ui.ContextMenuWindow;
+                SunExposureWeatherCache.Update(frame);
             });
 
         GameDatabase data = context.Data;
