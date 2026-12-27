@@ -35,6 +35,25 @@ The build copies the adapter and Core DLLs into `mod/Hemopepsia/`; deployment
 copies that package to the default Meitou mod folder,
 `C:\Games\Kenshi\mods\Hemopepsia`, preserving any existing logs there.
 
+## Installable archive
+
+[`release/Hemopepsia-0.1.0.zip`](release/Hemopepsia-0.1.0.zip) is a ready-to-install
+package. Extract it into `C:\Games\Kenshi\mods` (or the Meitou mods root chosen
+for the install), then enable **Hemopepsia** in the launcher. The archive
+contains one top-level `Hemopepsia/` folder with:
+
+- `meitou.json`
+- `Hemopepsia.mod`
+- `Hemopepsia.Meitou.dll`
+- `Hemopepsia.Core.dll`
+- `witness_phrases.txt`
+
+Regenerate the archive from the current source and manifest version with:
+
+```powershell
+pwsh ./scripts/package-release.ps1
+```
+
 ## Current implementation
 
 - `src/Hemopepsia.Core/` — pure feeding maths, race identity and target-policy

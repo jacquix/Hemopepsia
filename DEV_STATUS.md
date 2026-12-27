@@ -516,10 +516,33 @@ staged. No history rewrite or secret removal was necessary. Added the
 `origin` remote as `https://github.com/jacquix/Hemopepsia.git` and pushed
 `main`.
 
+## D19 — Installable release archive
+
+Added a directly downloadable, install-ready build to the repository:
+
+- `release/Hemopepsia-0.1.0.zip` contains one top-level `Hemopepsia/` folder
+  with the manifest, `.mod` stub, Release `Hemopepsia.Meitou.dll` and
+  `Hemopepsia.Core.dll`, and `witness_phrases.txt` (five entries).
+- Archive entries use portable forward-slash names. Extracting into a Meitou
+  mods root (for the default install, `C:\Games\Kenshi\mods`) creates the
+  ready `Hemopepsia/` folder.
+- `scripts/package-release.ps1` builds the solution in Release, checks all
+  five required files, and regenerates the version-named archive from the
+  manifest version. Current archive size is 37,590 bytes; its SHA-256 at build
+  time was `7fec246ecb6ded3ea71406c1549b427fd7a41233c6dae7f1d2a5719db789e225`.
+- Verification extracted the archive into a clean temporary folder and ran
+  `meitou-tools mod-check` against that extracted `Hemopepsia` folder for 120
+  ticks: PASS. This checks the actual archive payload rather than only the
+  working build folder.
+
+README now documents the archive contents, extraction target and regeneration
+command.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | **D19 — Installable release archive.** Added `release/Hemopepsia-0.1.0.zip` with the five required mod files, a forward-slash portable archive layout, a reproducibly rebuilding `scripts/package-release.ps1`, and clean-extraction mod-check PASS. |
 | 2026-12-27 | **D18 — Public repository audit and push.** Scanned tracked files and full Git history for credentials/personal data, confirmed untracked and ignored local data stays out of the repository, and pushed `main` to `jacquix/Hemopepsia`. |
 | 2026-12-27 | **D17 — Editable witness phrases.** Moved witness lines into `mod/Hemopepsia/witness_phrases.txt`, parsed one phrase per non-blank line with dynamic count, reread on each use, with built-in fallback only for missing/unreadable files. Added Core parsing tests and README editing instructions. |
 | 2026-12-27 | **D16 — Witness remarks for non-criminal feeding.** When standard Assault does not establish a pending crime, the nearest actual NPC witness says one random ambient line via the speech-bubble API (`OnlyWhenFree`, facing the feeder). Sight/stealth checks mirror the witness scan; one remark per feeding start. |
