@@ -5,8 +5,8 @@
 
 ## Current state
 
-- Workspace root: `C:\Projects\Hemopepsia`; local Git repository (`main`), no
-  remote configured yet.
+- Local Git checkout on `main`; `origin` is the public GitHub repository
+  `jacquix/Hemopepsia`.
 - Code mod pinned to Meitou **0.51.0** (`Meitou.References` 0.51.0,
   `gameVersion >=0.51.0 <0.52.0`, `apiVersion` 11).
 - The shared per-user SDK is `%LOCALAPPDATA%\Meitou\shared\dotnet\dotnet.exe`;
@@ -505,10 +505,22 @@ and zero-line silence). Verification: clean build (0 warnings, 0 errors),
 **57/57 tests** pass, headless `meitou-tools mod-check` on Opportunix for 120
 ticks passes, and the installed copy contains the phrase file.
 
+## D18 — Public repository security audit
+
+Audited the tracked working tree and every commit in history before the first
+push. No credentials, API keys, tokens, private keys, personal email addresses,
+local user-profile paths, or secret-bearing files were found. The only
+non-public workspace data (`Hemo Wishlist.txt`, `artifacts/`, save/log files,
+build output and provider config) is untracked or git-ignored and was not
+staged. No history rewrite or secret removal was necessary. Added the
+`origin` remote as `https://github.com/jacquix/Hemopepsia.git` and pushed
+`main`.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | **D18 — Public repository audit and push.** Scanned tracked files and full Git history for credentials/personal data, confirmed untracked and ignored local data stays out of the repository, and pushed `main` to `jacquix/Hemopepsia`. |
 | 2026-12-27 | **D17 — Editable witness phrases.** Moved witness lines into `mod/Hemopepsia/witness_phrases.txt`, parsed one phrase per non-blank line with dynamic count, reread on each use, with built-in fallback only for missing/unreadable files. Added Core parsing tests and README editing instructions. |
 | 2026-12-27 | **D16 — Witness remarks for non-criminal feeding.** When standard Assault does not establish a pending crime, the nearest actual NPC witness says one random ambient line via the speech-bubble API (`OnlyWhenFree`, facing the feeder). Sight/stealth checks mirror the witness scan; one remark per feeding start. |
 | 2026-12-27 | **D15 — Feed menu visibility for non-selected NPCs.** Removed the menu's Hud requirement; organic/robot checks now use public race/body snapshot data and Hud blood remains an extra guard when available. Live task validation still checks exact blood. |
