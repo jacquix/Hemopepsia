@@ -28,17 +28,17 @@ refresh them with `scripts/sync-meitou-docs.ps1` after a Meitou update.
 & 'C:\Program Files\Git\bin\bash.exe' -lc 'cd /c/Projects/Hemopepsia && ./scripts/deploy.sh'
 
 # Optional headless check against the installed copy.
-.\scripts\verify-release.ps1 -Version 0.51.0 -Saves Opportunix -Label postdeploy -Installed
+.\scripts\verify-release.ps1 -Version 0.51.0 -Saves [savegame] -Label postdeploy -Installed
 ```
 
 The build copies the adapter and Core DLLs into `mod/Hemopepsia/`; deployment
 copies that package to the default Meitou mod folder,
-`C:\Games\Kenshi\mods\Hemopepsia`, preserving any existing logs there.
+`[Kenshi installation folder]\mods\Hemopepsia`, preserving any existing logs there.
 
 ## Installable archive
 
 [`release/Hemopepsia-0.1.0.zip`](release/Hemopepsia-0.1.0.zip) is a ready-to-install
-package. Extract it into `C:\Games\Kenshi\mods` (or the Meitou mods root chosen
+package. Extract it into `[Kenshi installation folder]\mods` (or the Meitou mods root chosen
 for the install), then enable **Hemopepsia** in the launcher. The archive
 contains one top-level `Hemopepsia/` folder with:
 
@@ -98,7 +98,7 @@ pwsh ./scripts/package-release.ps1
 ## Editing witness phrases
 
 Edit `mod/Hemopepsia/witness_phrases.txt` in the repository, or the deployed
-copy at `C:\Games\Kenshi\mods\Hemopepsia\witness_phrases.txt`.
+copy at `[Kenshi installation folder]\mods\Hemopepsia\witness_phrases.txt`.
 
 - Each non-empty line is one phrase.
 - Line breaks may be LF or CRLF. Leading/trailing whitespace is trimmed, and

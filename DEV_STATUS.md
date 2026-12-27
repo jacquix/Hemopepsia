@@ -538,10 +538,18 @@ Added a directly downloadable, install-ready build to the repository:
 README now documents the archive contents, extraction target and regeneration
 command.
 
+## D20 — README placeholder cleanup
+
+Replaced the remaining personal savegame name in the README verification
+example with `[savegame]`, and replaced the hardcoded `C:\Games\Kenshi\` root
+in the README installation paths with `[Kenshi installation folder]`.
+Documentation only.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | **D20 — README placeholder cleanup.** Replaced `Opportunix` with `[savegame]` and hardcoded `C:\Games\Kenshi\` install paths with `[Kenshi installation folder]` in README examples and instructions. |
 | 2026-12-27 | **D19 — Installable release archive.** Added `release/Hemopepsia-0.1.0.zip` with the five required mod files, a forward-slash portable archive layout, a reproducibly rebuilding `scripts/package-release.ps1`, and clean-extraction mod-check PASS. |
 | 2026-12-27 | **D18 — Public repository audit and push.** Scanned tracked files and full Git history for credentials/personal data, confirmed untracked and ignored local data stays out of the repository, and pushed `main` to `jacquix/Hemopepsia`. |
 | 2026-12-27 | **D17 — Editable witness phrases.** Moved witness lines into `mod/Hemopepsia/witness_phrases.txt`, parsed one phrase per non-blank line with dynamic count, reread on each use, with built-in fallback only for missing/unreadable files. Added Core parsing tests and README editing instructions. |
