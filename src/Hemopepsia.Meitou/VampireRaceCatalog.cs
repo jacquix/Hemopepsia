@@ -135,7 +135,7 @@ internal static class VampireRaceCatalog
         && race.GetPath("editor limits", "").Length > 0
         && !race.GetBool("is robot", false);
 
-    private static void CopyRecord(FcsRecord source, FcsRecord destination)
+    internal static void CopyRecord(FcsRecord source, FcsRecord destination)
     {
         destination.Flags = source.Flags;
         foreach (KeyValuePair<string, bool> pair in source.Bools)

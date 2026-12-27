@@ -1,7 +1,8 @@
 # Hemopepsia — Design and Feasibility Notes
 
-> **Status:** phases 1–6 and the 2026-12-27 sun-exposure feature are implemented
-> in code. Initial in-game feeding/Assault testing passed; bugfixing continues.
+> **Status:** phases 1–6 and the 2026-12-27 sun-exposure and creation-note
+> features are implemented in code. Initial in-game feeding/Assault testing
+> passed; bugfixing continues.
 > **Requirements:** `Hemo Wishlist.txt`.
 > **Basis:** the pinned Meitou v0.51.0 documentation and inspection of the
 > installed v0.51.0 runtime assemblies. This is static investigation, not an
@@ -20,12 +21,12 @@ wrong shape.
 
 ## Implementation status
 
-Phases 1–6 and the sun-exposure feature below are implemented in code. The
-production classes replace the Phase 0 probe names. The verified state at this
-point is: clean build, **34/34 unit tests**, and a headless `meitou-tools
-mod-check` on Opportunix for 120 ticks. The user's initial in-game test
-confirmed feeding and the Assault trigger work. The remaining work is the
-in-game verification/bugfixing pass.
+Phases 1–6 and the sun-exposure and creation-note features below are
+implemented in code. The production classes replace the Phase 0 probe names.
+The verified state at this point is: clean build, **36/36 unit tests**, and a
+headless `meitou-tools mod-check` on Opportunix for 120 ticks. The user's
+initial in-game test confirmed feeding and the Assault trigger work. The
+remaining work is the in-game verification/bugfixing pass.
 
 | Area | Feasibility | Main cost or risk |
 | --- | --- | --- |
@@ -317,6 +318,30 @@ supplied the following decisions:
     `WeatherState`; the region is cached per player from `RegionNameAt`, with
     the current weather region as fallback.
 
+## Creation note (added 2026-12-27)
+
+The user asked for one readable note in the player's inventory when vampire
+character creation completes. Its title is `Tech Hunter's Notes: Hemopepsia` and
+its readable text is the exact contents of
+`Tech Hunter's Notes Hemopepsia.txt` in the repository root.
+
+- **Item:** `hemopepsia.tech_hunters_notes`, copied in late data from a common
+  shop-stocked Wanted note (`56685-Dialogue.mod`, WANTED: Ells) so it has the
+  same 1×1 Letter-icon parchment, `item function` 13 (book), fields, and
+  `[Book]` presentation. Other Wanted-note records with that function are
+  fallbacks if the preferred template is absent. Its `description` is replaced
+  with the note text, embedded from the root file at build time. It is not
+  added to any vendor list.
+- **Grant:** a Harmony prefix on `PlayerSystem.FinishInitialCreation` captures
+  `PlayerFaction.InitialCreationMembers` before vanilla clears the field; its
+  postfix, while `VampireCreation.Pending` is set for the explicit vampire
+  start, creates one item through `Population.Items.Create` and calls
+  `Inventory.Add` on the first initial member whose race is a Hemopepsia vampire
+  clone. Save loads do not invoke this path, so existing saves do not receive
+  a duplicate.
+- No new saved state is needed: the granted note is an ordinary inventory item
+  and the item definition comes from the mod's data.
+
 ## Cross-cutting constraints
 
 - **API level:** the scaffolding manifest originally declared API 3. The
@@ -436,10 +461,15 @@ determinism, live play, both UI modes and the confirmed product details below.
    (`0.40 × cloud density`), rain (`0.40`), and the Deadlands (`0.80`), with
    no additive stacking. This is a separate addition, not retroactive vampire
    wishlist functionality.
+5. **Creation note (2026-12-27):** a completed explicit vampire start gives
+   one `Tech Hunter's Notes: Hemopepsia` note to the first initial player
+   vampire's inventory. Its readable text is the repository's
+   `Tech Hunter's Notes Hemopepsia.txt`; it uses the common Wanted-note item
+   properties.
 
 The revised wishlist and these clarifications settle the earlier questions
 about UI scope, clone visibility, feed rate, unit conversion, depletion,
 full-hunger continuation, animal/dead handling, failed attempts and the
 criminal route. The later pickup-eligibility clarification above is also
-settled. No product questions remain open; the remaining work is in-game
-verification and bugfixing.
+settled, as are sun exposure and the creation note. No product questions remain
+open; the remaining work is in-game verification and bugfixing.

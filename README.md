@@ -5,7 +5,8 @@ Hemopepsia is an independent **Meitou code mod** for Kenshi, targeting Meitou
 in place in code; build, unit tests and a headless load check are green.
 Initial in-game feeding and Assault testing passed; continued in-game
 verification and bugfixing are in progress. The daytime vampire sun-exposure
-status effect is implemented and awaiting its in-game check.
+status effect and the creation note item are implemented and awaiting their
+in-game checks.
 
 ## Requirements
 
@@ -54,12 +55,16 @@ copies that package to the default Meitou mod folder,
 - `src/Hemopepsia.Meitou/SunExposureSystem.cs` — the `Sun Exposure` status
   effect and daytime direct-sky tick damage for player-owned Hemopepsia
   vampires, with cloud, rain and Deadlands protection.
+- `src/Hemopepsia.Meitou/HemopepsiaNote.cs` and
+  `src/Hemopepsia.Meitou/VampireCreationNotePatch.cs` — the Wanted-style
+  `Tech Hunter's Notes: Hemopepsia` item, whose description is embedded from
+  `Tech Hunter's Notes Hemopepsia.txt`, and its once-per-creation grant.
 - `src/Hemopepsia.Meitou/HemopepsiaCommands.cs` — local verification commands
   `hemo-debug-race`, `hemo-debug-feed` and `hemo-debug-status`.
 - `mod/Hemopepsia/meitou.json` — manifest (id `hemopepsia`, entry
   `Hemopepsia.Meitou.HemopepsiaMod`, API 11, game range `>=0.51.0 <0.52.0`).
 - `tests/Hemopepsia.Tests/` — identity, manifest, race-identity, target-policy,
-  feeding-maths and sun-protection tests.
+  feeding-maths, sun-protection and note-identity tests.
 
 ## Design status
 

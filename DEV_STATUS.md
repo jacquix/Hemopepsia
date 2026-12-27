@@ -1,7 +1,7 @@
 # Hemopepsia — Developer Status
 
 > **Snapshot:** 2026-12-27
-> **Phase:** full implementation plus daytime sun exposure in code; build, tests and headless load check green; in-game verification pending.
+> **Phase:** full implementation plus daytime sun exposure and the creation note in code; build, tests and headless load check green; in-game verification pending.
 
 ## Current state
 
@@ -27,6 +27,9 @@
 - D9 adds a separate daytime sun-exposure hazard for player-owned Hemopepsia
   vampires: a Bad status effect plus vanilla acid-rain part damage, scaled by
   cloud cover, rain and a Deadlands regional protection factor.
+- D10 adds the `Tech Hunter's Notes: Hemopepsia` item and grants one to the
+  main created player vampire when an explicit vampire start is confirmed.
+  Its text is embedded from the root note file.
 - `DESIGN.md` records the feasibility assessment and working design for
   `Hemo Wishlist.txt`; all product clarifications received in planning are
   recorded and no product questions remain open.
@@ -270,10 +273,45 @@ Verification: clean build (0 warnings, 0 errors), **34/34 tests** pass, and
 headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
 installed build is refreshed. In-game confirmation is still pending.
 
+## D10 — Creation note item
+
+Implemented the user's request for one readable note in the player inventory
+when vampire character creation completes:
+
+- **Item:** registered a new `hemopepsia.tech_hunters_notes` ITEM named
+  `Tech Hunter's Notes: Hemopepsia` in late data. It is cloned from the
+  shop-stocked Wanted note `56685-Dialogue.mod` (WANTED: Ells), with other
+  Wanted-note items as fallbacks. That gives it the common 1×1 parchment/Letter
+  icon, `item function` 13 (book), one-item stack and Wanted-note fields. Its
+  `description` is replaced by the exact text of the repository root file
+  `Tech Hunter's Notes Hemopepsia.txt`.
+- **Text packaging:** the root text file is included as an embedded assembly
+  resource (logical name `Hemopepsia.Meitou.TechHuntersNotes.txt`). A direct
+  post-build check confirmed the embedded string is identical to the root
+  file. The note is not added to any vendor list.
+- **Grant timing:** a Harmony prefix on
+  `PlayerSystem.FinishInitialCreation` captures `InitialCreationMembers` before
+  vanilla clears them; the postfix runs only while
+  `VampireCreation.Pending` is set (explicit vampire start). It chooses the
+  first initial member that resolves to a player-owned Hemopepsia vampire clone,
+  creates one quantity-1 note through `Population.Items.Create`, and inserts it
+  with `Inventory.Add`. Loading a save does not call this path.
+- **Diagnostics:** `HemopepsiaNote.Describe()` appends `note.lastGrant=...` to
+  `hemo-debug-status`. `HemopepsiaNoteIdentity` in Core has stable id and title
+  constants with tests.
+
+The item has no new save fields; it is an ordinary saved inventory item. Added
+the root text file to the repository as the source of the embedded content.
+
+Verification: build clean (0 warnings, 0 errors), **36/36 tests** pass, and
+headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
+installed build is refreshed. In-game confirmation of the note is pending.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | **D10 — Creation note item.** Added the `Tech Hunter's Notes: Hemopepsia` item cloned from a Wanted note with its description embedded from the root text file, plus a finish-creation hook granting one note to the initial player vampire. Added identity tests and note diagnostics; build, 36/36 tests and headless mod-check green. |
 | 2026-12-27 | **D9 — Daytime sun exposure for player vampires.** Registered the derived "Sun Exposure" status effect and added a sun-exposure tick system applying vanilla acid-rain part damage to player-owned Hemopepsia vampires only; clouds, rain and Deadlands protection use the agreed max-combination formula. Added pure rules/tests and status diagnostics. |
 | 2026-12-27 | **D8 — Pick-up-based Feed availability.** Expanded living NPC Feed rows to down/asleep pick-up candidates outside the player's faction and non-friendly targets, rolling only where Kidnap is offered; plain Pick Up feeds with no roll. Updated policy, UI, live validation and tests. |
 | 2026-12-26 | **D7 — Full implementation in code.** Added full race cloning/visibility and creation flow, skin-tone lock, food lockout, Feed task/menu/chance/blood-hunger/death/crime logic, pure rules and tests; removed spike probes. Build, 15/15 tests and headless mod-check green; in-game verification pending. |

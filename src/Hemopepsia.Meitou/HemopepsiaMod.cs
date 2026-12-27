@@ -15,10 +15,12 @@ public sealed class HemopepsiaMod : IMod, IModDataPhase
     public void EditLateData(ModDataContext context)
     {
         VampireRaceCatalog.CreateInLateData(context);
+        HemopepsiaNote.CreateInLateData(context);
     }
 
     public void Initialize(ModContext context)
     {
+        HemopepsiaNote.Initialize(context);
         context.Harmony.PatchAll(typeof(HemopepsiaMod).Assembly);
         SunExposureSystem.Register(context);
         context.AddJobType(VampireFeedSystem.Row, "Feed");

@@ -9,6 +9,8 @@
   <ItemGroup>
     <ProjectReference Include="../Hemopepsia.Core/Hemopepsia.Core.csproj" />
     <PackageReference Include="Meitou.References" Version="0.51.0" />
+    <EmbeddedResource Include="../../Tech Hunter's Notes Hemopepsia.txt"
+                      LogicalName="Hemopepsia.Meitou.TechHuntersNotes.txt" />
   </ItemGroup>
   <Target Name="CopyToModFolder" AfterTargets="Build">
     <ItemGroup>
