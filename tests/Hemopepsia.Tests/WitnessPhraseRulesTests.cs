@@ -16,7 +16,7 @@ public sealed class WitnessPhraseRulesTests
             "Damn cannibals.",
             "I'd rather starve.",
             "What in the wastes is wrong with you?",
-            "Keep that bloodsucker away from me.",
+            "Keep that corpse muncher away from me.",
         ]);
 
         Assert.Equal(
@@ -25,7 +25,7 @@ public sealed class WitnessPhraseRulesTests
             "Damn cannibals.",
             "I'd rather starve.",
             "What in the wastes is wrong with you?",
-            "Keep that bloodsucker away from me.",
+            "Keep that corpse muncher away from me.",
         ], phrases);
     }
 

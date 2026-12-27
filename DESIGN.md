@@ -306,13 +306,16 @@ witness rules.
   display-only and changes no crime, relation or saved state.
 - **Witness phrase file:** `mod/Hemopepsia/witness_phrases.txt` ships with five
   default lines (`Ugh. Disgusting.`, `Damn cannibals.`, `I'd rather starve.`,
-  `What in the wastes is wrong with you?`, `Keep that bloodsucker away from
+  `What in the wastes is wrong with you?`, `Keep that corpse muncher away from
   me.`). Each line is one phrase; CRLF/LF line breaks are separators. Empty or
   whitespace-only lines are ignored and leading/trailing whitespace is
   trimmed, so the number of usable phrases can vary freely. The file is
   reread on each non-criminal feeding start, so edits apply without a
   restart. A missing or unreadable file uses the built-in five-line fallback;
   an existing empty file means witnesses say nothing.
+- `Keep that corpse muncher away from me.` replaced the earlier
+  "bloodsucker" line so witnesses react to cannibalistic feeding without
+  implying they noticed the specific act of blood drinking.
 
 ## Sun exposure (added 2026-12-27)
 

@@ -474,7 +474,7 @@ assault victim and no Assault pending state is applied:
   right now, the next visible candidate is tried.
 - One phrase is selected deterministically from the world/actor/tick hash from:
   `Ugh. Disgusting.`, `Damn cannibals.`, `I'd rather starve.`, `What in the
-  wastes is wrong with you?`, `Keep that bloodsucker away from me.`
+  wastes is wrong with you?`, `Keep that corpse muncher away from me.`
   `DialogueSystem.Say` uses `OnlyWhenFree` and turns the witness toward the
   feeder. One remark is attempted per non-criminal feeding start; it is
   display-only, with no new save or schema state.
@@ -528,9 +528,9 @@ Added a directly downloadable, install-ready build to the repository:
   ready `Hemopepsia/` folder.
 - `scripts/package-release.ps1` builds the solution in Release, checks all
   five required files, and regenerates the version-named archive from the
-  manifest version. After the D22 red-eye rebuild the archive is 39,541 bytes;
+  manifest version. After the D23 wording rebuild the archive is 39,544 bytes;
   its SHA-256 is
-  `785c18555d3afa2726afe8c8bd45c44232df37c4005796722145fb66bc05648c`.
+  `08d596418fbc7ba484a81a1a487904691c3e584f206e58a1a5428a9637a19f6f`.
 - Verification extracted the archive into a clean temporary folder and ran
   `meitou-tools mod-check` against that extracted `Hemopepsia` folder for 120
   ticks: PASS. This checks the actual archive payload rather than only the
@@ -590,14 +590,24 @@ and spawned temporary Greenlander, Shek, Hive Worker Drone, Hive Soldier
 Drone, Hive Prince and Scorchlander Vampire characters. Red eyes were visible
 on Greenlander, Scorchlander, Hive Worker Drone and Hive Soldier Drone; Shek
 and Hive Prince had no clean front view in the capture session and remain for
-the user's in-game check. The rebuilt `release/Hemopepsia-0.1.0.zip` is 39,541
+the user's in-game check. The rebuilt `release/Hemopepsia-0.1.0.zip` is 39,544
 bytes, SHA-256
-`785c18555d3afa2726afe8c8bd45c44232df37c4005796722145fb66bc05648c`.
+`08d596418fbc7ba484a81a1a487904691c3e584f206e58a1a5428a9637a19f6f`.
+
+## D23 — Witness wording: corpse muncher
+
+Replaced the previous default witness wording with
+`Keep that corpse muncher away from me.` The witnesses should react to the
+apparent cannibalism without implying they noticed the specific act of blood
+drinking. Updated the built-in fallback, the shipped phrase file, the tests and
+the documentation; rebuilt the release archive. No logic or save shape
+changed.
 
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | **D23 — Witness wording.** Replaced the default `bloodsucker` line with `Keep that corpse muncher away from me.` in the built-in fallback, shipped phrase file, tests and docs; rebuilt the release archive. |
 | 2026-12-27 | **D22 — Red-eye LookTint.** Added per-vampire red `LookArea.Head` tints from a calibrated 19-texture eye-atlas table, registered through `AddLookExtras`; nine Core tests, clean builds, extracted-archive mod-check and offscreen red-eye captures on four clone races. Rebuilt the release archive. |
 | 2026-12-27 | **D21 — Documentation path cleanup.** Replaced all remaining absolute machine paths and user-profile tool paths across Markdown docs with repository-relative commands and named placeholders; normalized remaining savegame examples and corrected SETUP's API version. |
 | 2026-12-27 | **D20 — README placeholder cleanup.** Replaced the personal savegame name with `[savegame]` and the hardcoded Kenshi root with `[Kenshi installation folder]` in README examples and instructions. |
