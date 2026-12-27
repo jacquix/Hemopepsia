@@ -12,35 +12,44 @@ kneeling `medic` placeholder animation on the actor.
 ## Requirements
 
 - Kenshi with MeitouClient **0.51.x**
-- The shared per-user .NET 11 SDK at `%LOCALAPPDATA%\Meitou\shared\dotnet\dotnet.exe`
-- The Meitou v0.51.0 tools at `%LOCALAPPDATA%\Meitou\versions\0.51.0`
+- The shared per-user .NET 11 SDK and Meitou v0.51.0 tools described in
+  `SETUP.md`
 
-Meitou docs are cached per version under `%LOCALAPPDATA%\Meitou\shared\docs\`;
-refresh them with `scripts/sync-meitou-docs.ps1` after a Meitou update.
+Meitou docs are cached per version in the shared Meitou folder; refresh them
+with `scripts/sync-meitou-docs.ps1` after a Meitou update.
 
 ## Build, test, deploy
 
+From the repository root, using `dotnet.exe` from the shared Meitou SDK:
+
 ```powershell
-"$env:LOCALAPPDATA\Meitou\shared\dotnet\dotnet.exe" build Hemopepsia.sln
-"$env:LOCALAPPDATA\Meitou\shared\dotnet\dotnet.exe" test Hemopepsia.sln
+dotnet build Hemopepsia.sln
+dotnet test Hemopepsia.sln
+```
 
-# Close Meitou first.
-& 'C:\Program Files\Git\bin\bash.exe' -lc 'cd /c/Projects/Hemopepsia && ./scripts/deploy.sh'
+With Meitou closed, from the repository root in Git Bash:
 
-# Optional headless check against the installed copy.
+```bash
+./scripts/deploy.sh
+```
+
+Optional headless check from PowerShell:
+
+```powershell
 .\scripts\verify-release.ps1 -Version 0.51.0 -Saves [savegame] -Label postdeploy -Installed
 ```
 
 The build copies the adapter and Core DLLs into `mod/Hemopepsia/`; deployment
 copies that package to the default Meitou mod folder,
-`[Kenshi installation folder]\mods\Hemopepsia`, preserving any existing logs there.
+`[Kenshi installation folder]\mods\Hemopepsia`, preserving any existing logs
+there.
 
 ## Installable archive
 
 [`release/Hemopepsia-0.1.0.zip`](release/Hemopepsia-0.1.0.zip) is a ready-to-install
-package. Extract it into `[Kenshi installation folder]\mods` (or the Meitou mods root chosen
-for the install), then enable **Hemopepsia** in the launcher. The archive
-contains one top-level `Hemopepsia/` folder with:
+package. Extract it into `[Kenshi installation folder]\mods` (or the Meitou
+mods root chosen for the install), then enable **Hemopepsia** in the launcher.
+The archive contains one top-level `Hemopepsia/` folder with:
 
 - `meitou.json`
 - `Hemopepsia.mod`

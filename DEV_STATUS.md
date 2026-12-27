@@ -9,9 +9,9 @@
   `jacquix/Hemopepsia`.
 - Code mod pinned to Meitou **0.51.0** (`Meitou.References` 0.51.0,
   `gameVersion >=0.51.0 <0.52.0`, `apiVersion` 11).
-- The shared per-user SDK is `%LOCALAPPDATA%\Meitou\shared\dotnet\dotnet.exe`;
+- The shared per-user SDK is `[Meitou shared folder]\dotnet\dotnet.exe`;
   the shared Meitou v0.51.0 docs snapshot (116 files) is at
-  `%LOCALAPPDATA%\Meitou\shared\docs\v0.51.0\`.
+  `[Meitou shared folder]\docs\v0.51.0\`.
 - `HemopepsiaMod` implements `IMod` and `IModDataPhase`. The production code
   implements all planning phases: organic vampire race clones, the shared
   start prompt with a creation-only clone allowlist, skin-tone locking, food
@@ -41,7 +41,7 @@
 - `DESIGN.md` records the feasibility assessment and working design for
   `Hemo Wishlist.txt`; all product clarifications received in planning are
   recorded and no product questions remain open.
-- Default install target: `C:\Games\Kenshi\mods\Hemopepsia` (not auto-enabled
+- Default install target: `[Kenshi installation folder]\mods\Hemopepsia` (not auto-enabled
   in `mods.cfg`).
 
 ## D1 — Independent minimal skeleton
@@ -55,16 +55,16 @@ verification and the deploy script. The `.dotnet/` SDK and Meitou v0.51.0 docs
 snapshot are independent local copies; secrets were not copied.
 
 Verification: build clean (0 warnings, 0 errors), **2/2 tests** passed; local
-and installed `meitou-tools` 0.51.0 `mod-check` on Opportunix passed. The
+and installed `meitou-tools` 0.51.0 `mod-check` on `[savegame]` passed. The
 packaged and installed mod loaded as `hemopepsia` from `Hemopepsia`
 (`Hemopepsia.Meitou`, `Hemopepsia.Core`). Deployed to
-`C:\Games\Kenshi\mods\Hemopepsia`; it is not yet enabled in `mods.cfg` and no
+`[Kenshi installation folder]\mods\Hemopepsia`; it is not yet enabled in `mods.cfg` and no
 in-game launch has been performed.
 
 ## D2 — Shared user-level SDK and docs cache
 
 Both mod workspaces previously held duplicate 847.5 MB SDK copies and 7.3 MB
-docs snapshots. The canonical copies moved to `%LOCALAPPDATA%\Meitou\shared\`
+docs snapshots. The canonical copies moved to `[Meitou shared folder]\`
 as `dotnet\dotnet.exe` and `docs\v0.51.0\`; Hemopepsia's local copies were
 verified identical (5,480 SDK files, 116 docs files, matching `dotnet.exe`
 hash) and then removed. The shared tree is 854.8 MB, saving roughly 855 MB on
@@ -169,7 +169,7 @@ selection, the prompt flag is observation-only and not yet consumed by a real
 filter, and no rendered-mode screenshot test was done.
 
 Verification: solution builds clean (0 warnings, 0 errors), **4/4 tests**
-pass, `meitou-tools mod-check` on Opportunix for 120 ticks passes, and the
+pass, `meitou-tools mod-check` on `[savegame]` for 120 ticks passes, and the
 three headless game evidence runs completed without mod faults. The temporary
 save was copied to the ignored local artifact folder and removed from the
 user's save list. No other mod folder or persistent user save was reused.
@@ -212,7 +212,7 @@ verification commands to `hemo-debug-race`, `hemo-debug-feed` and
 transient; the cloned race id is the persistent vampire marker).
 
 Verification: solution builds clean (0 warnings, 0 errors), **15/15 tests**
-pass, and headless `meitou-tools mod-check` on Opportunix for 120 ticks passes.
+pass, and headless `meitou-tools mod-check` on `[savegame]` for 120 ticks passes.
 Per the agreed sequencing, this round leaves full in-game verification and
 bugfixing for the next pass.
 
@@ -239,7 +239,7 @@ World.RegardsFriendly checks). The command now carries whether that Feed row
 needs the Kidnap roll into the task.
 
 Verification: build clean (0 warnings, 0 errors), **17/17 tests** pass,
-headless `meitou-tools mod-check` on Opportunix for 120 ticks passes, and the
+headless `meitou-tools mod-check` on `[savegame]` for 120 ticks passes, and the
 installed build is refreshed for the next in-game check.
 
 ## D9 — Daytime sun exposure for player vampires
@@ -278,7 +278,7 @@ protection math, `SunExposureSystem` plus a frame-side weather cache, the
 status-effect registration, and sun diagnostics appended to `hemo-debug-status`.
 
 Verification: clean build (0 warnings, 0 errors), **34/34 tests** pass, and
-headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
+headless `meitou-tools mod-check` on `[savegame]` for 120 ticks passes. The
 installed build is refreshed. In-game confirmation is still pending.
 
 ## D10 — Creation note item
@@ -312,7 +312,7 @@ The item has no new save fields; it is an ordinary saved inventory item. Added
 the root text file to the repository as the source of the embedded content.
 
 Verification: build clean (0 warnings, 0 errors), **36/36 tests** pass, and
-headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
+headless `meitou-tools mod-check` on `[savegame]` for 120 ticks passes. The
 installed build is refreshed. In-game confirmation of the note is pending.
 
 ## D11 — Vampirism skill
@@ -360,7 +360,7 @@ vampirism system and UI filter, and `vampirism.*` diagnostics in
 `hemo-debug-status`.
 
 Verification: clean build (0 warnings, 0 errors), **51/51 tests** pass, and
-headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
+headless `meitou-tools mod-check` on `[savegame]` for 120 ticks passes. The
 installed build is refreshed. In-game confirmation of skill values, UI hiding
 and the saved ledger is pending.
 
@@ -386,7 +386,7 @@ declined the optional floating bar:
   the numeric feedback.
 
 Verification: clean build (0 warnings, 0 errors), **51/51 tests** pass, and
-headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
+headless `meitou-tools mod-check` on `[savegame]` for 120 ticks passes. The
 installed build is refreshed. In-game visual alignment is left to the user's
 adjustment pass.
 
@@ -411,7 +411,7 @@ addition.
   now; the floating progress bar remains unnecessary.
 
 Verification: clean build (0 warnings, 0 errors), **51/51 tests** pass, and
-headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
+headless `meitou-tools mod-check` on `[savegame]` for 120 ticks passes. The
 installed build is refreshed.
 
 ## D14 — Dossier text review and in-game description update
@@ -432,7 +432,7 @@ late-data clone path, so no code or save-shape change was needed beyond the
 embedded content.
 
 Verification: clean build (0 warnings, 0 errors), **51/51 tests** pass, and
-headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
+headless `meitou-tools mod-check` on `[savegame]` for 120 ticks passes. The
 installed build is refreshed.
 
 ## D15 — Feed row for non-selected pointed NPCs
@@ -453,7 +453,7 @@ public target fields.
   start path; the menu no longer depends on the seat-only Hud detail.
 
 Verification: clean build (0 warnings, 0 errors), **51/51 tests** pass, and
-headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
+headless `meitou-tools mod-check` on `[savegame]` for 120 ticks passes. The
 installed build is refreshed.
 
 ## D16 — Witness remarks for non-criminal feeding
@@ -480,14 +480,14 @@ assault victim and no Assault pending state is applied:
   display-only, with no new save or schema state.
 
 Verification: clean build (0 warnings, 0 errors), **51/51 tests** pass, and
-headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
+headless `meitou-tools mod-check` on `[savegame]` for 120 ticks passes. The
 installed build is refreshed.
 
 ## D17 — User-editable witness phrase file
 
 The fixed witness phrase list is now loaded from
 `mod/Hemopepsia/witness_phrases.txt` (deployed as
-`C:\Games\Kenshi\mods\Hemopepsia\witness_phrases.txt`):
+`[Kenshi installation folder]\mods\Hemopepsia\witness_phrases.txt`):
 
 - `WitnessPhraseRules.Parse` in Core trims each line, ignores blank or
   whitespace-only lines, and accepts any number of remaining phrases in file
@@ -502,7 +502,7 @@ The fixed witness phrase list is now loaded from
 
 Added six Core parse tests (blank-line filtering, trimming, variable counts,
 and zero-line silence). Verification: clean build (0 warnings, 0 errors),
-**57/57 tests** pass, headless `meitou-tools mod-check` on Opportunix for 120
+**57/57 tests** pass, headless `meitou-tools mod-check` on `[savegame]` for 120
 ticks passes, and the installed copy contains the phrase file.
 
 ## D18 — Public repository security audit
@@ -524,7 +524,7 @@ Added a directly downloadable, install-ready build to the repository:
   with the manifest, `.mod` stub, Release `Hemopepsia.Meitou.dll` and
   `Hemopepsia.Core.dll`, and `witness_phrases.txt` (five entries).
 - Archive entries use portable forward-slash names. Extracting into a Meitou
-  mods root (for the default install, `C:\Games\Kenshi\mods`) creates the
+  mods root (for the default install, `[Kenshi installation folder]\mods`) creates the
   ready `Hemopepsia/` folder.
 - `scripts/package-release.ps1` builds the solution in Release, checks all
   five required files, and regenerates the version-named archive from the
@@ -541,15 +541,34 @@ command.
 ## D20 — README placeholder cleanup
 
 Replaced the remaining personal savegame name in the README verification
-example with `[savegame]`, and replaced the hardcoded `C:\Games\Kenshi\` root
+example with `[savegame]`, and replaced the hardcoded Kenshi root
 in the README installation paths with `[Kenshi installation folder]`.
 Documentation only.
+
+## D21 — Documentation path cleanup
+
+Audited every tracked Markdown document for machine-specific path strings.
+Removed the absolute Kenshi, project-checkout and Git executable paths and the
+user-profile tool paths from README, AGENTS, SETUP and this status file.
+
+- Repository files and scripts are now addressed from the repository root
+  (`./scripts/deploy.sh`, `.\scripts\verify-release.ps1`,
+  `scripts/sync-meitou-docs.ps1`).
+- Machine-local locations use the documented placeholders
+  `[Kenshi installation folder]`, `[Meitou shared folder]` and
+  `[Meitou tools folder]`.
+- Build examples run `dotnet` from the shared Meitou SDK from the repository
+  root instead of spelling an absolute executable path.
+- Remaining personal savegame examples in AGENTS, DESIGN and DEV_STATUS now
+  use `[savegame]` too.
+- Corrected SETUP's stale manifest `apiVersion` from 3 to 11.
 
 ## Changelog
 
 | Date | Change |
 | --- | --- |
-| 2026-12-27 | **D20 — README placeholder cleanup.** Replaced `Opportunix` with `[savegame]` and hardcoded `C:\Games\Kenshi\` install paths with `[Kenshi installation folder]` in README examples and instructions. |
+| 2026-12-27 | **D21 — Documentation path cleanup.** Replaced all remaining absolute machine paths and user-profile tool paths across Markdown docs with repository-relative commands and named placeholders; normalized remaining savegame examples and corrected SETUP's API version. |
+| 2026-12-27 | **D20 — README placeholder cleanup.** Replaced the personal savegame name with `[savegame]` and the hardcoded Kenshi root with `[Kenshi installation folder]` in README examples and instructions. |
 | 2026-12-27 | **D19 — Installable release archive.** Added `release/Hemopepsia-0.1.0.zip` with the five required mod files, a forward-slash portable archive layout, a reproducibly rebuilding `scripts/package-release.ps1`, and clean-extraction mod-check PASS. |
 | 2026-12-27 | **D18 — Public repository audit and push.** Scanned tracked files and full Git history for credentials/personal data, confirmed untracked and ignored local data stays out of the repository, and pushed `main` to `jacquix/Hemopepsia`. |
 | 2026-12-27 | **D17 — Editable witness phrases.** Moved witness lines into `mod/Hemopepsia/witness_phrases.txt`, parsed one phrase per non-blank line with dynamic count, reread on each use, with built-in fallback only for missing/unreadable files. Added Core parsing tests and README editing instructions. |
@@ -567,5 +586,5 @@ Documentation only.
 | 2026-12-26 | **D5 — Clone visibility and continued feeding clarifications.** `DESIGN.md` now restricts vampire clones to explicit vampire creation and allows feeding to continue at a full hunger bar with no further vampire effect and unchanged target blood loss. Closed the remaining planning questions. Documentation only. |
 | 2026-12-26 | **D4 — Revised wishlist alignment.** Reconciled `DESIGN.md` with the manually edited wishlist: both-mode start prompt, skin-tone lock, organic/dead/animal feed rules, 20-second normalized drain and lethal depletion, failed-kidnap route, standard living/dead Assault reporting; narrowed open details to two choices. Documentation only. |
 | 2026-12-26 | **D3 — Design and feasibility assessment.** Added `DESIGN.md` with wishlist feasibility, technical risks, provisional design, staged plan and open decisions; linked it from README and AGENTS and updated status/API wording. Documentation only; no gameplay implementation. |
-| 2026-12-26 | **D2 — Shared user-level SDK and docs cache.** Moved the canonical SDK/docs to `%LOCALAPPDATA%\Meitou\shared`, removed verified-identical Hemopepsia duplicates (~855 MB saved), updated docs sync/README/AGENTS/SETUP to shared paths. Mod binaries unchanged. |
+| 2026-12-26 | **D2 — Shared user-level SDK and docs cache.** Moved the canonical SDK/docs to `[Meitou shared folder]`, removed verified-identical Hemopepsia duplicates (~855 MB saved), updated docs sync/README/AGENTS/SETUP to shared paths. Mod binaries unchanged. |
 | 2026-12-26 | **D1 — Independent minimal Meitou code-mod skeleton.** Created solution, Core/adapter/tests projects, manifest, `.mod` stub, local SDK/docs snapshot and adapted helper scripts. No gameplay behavior yet. |

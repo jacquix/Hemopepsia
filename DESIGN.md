@@ -25,7 +25,7 @@ Phases 1–6 and the sun-exposure, creation-note, Vampirism-skill and
 feeding-animation features below are implemented in code. The production
 classes replace the Phase 0 probe names. The verified state at this point is:
 clean build, **57/57 unit tests**, and a headless `meitou-tools mod-check` on
-Opportunix for 120 ticks. The user's initial in-game test confirmed feeding and
+`[savegame]` for 120 ticks. The user's initial in-game test confirmed feeding and
 the Assault trigger work. The remaining work is the in-game verification and
 bugfixing pass.
 

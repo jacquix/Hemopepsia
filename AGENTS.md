@@ -17,20 +17,26 @@ save data, logs or install folder with any other mod.
 
 ## Local environment
 
-- Meitou/Kenshi: `C:\Games\Kenshi`
-- Meitou tools: `%LOCALAPPDATA%\Meitou\versions\0.51.0\meitou-tools.exe`
-- Installed playable mod folder: `C:\Games\Kenshi\mods\Hemopepsia`
+The machine-specific locations below use placeholders:
+`[Kenshi installation folder]`, `[Meitou shared folder]` and
+`[Meitou tools folder]`.
+
+- Meitou/Kenshi: `[Kenshi installation folder]`
+- Meitou tools: `[Meitou tools folder]\meitou-tools.exe`
+- Installed playable mod folder: `[Kenshi installation folder]\mods\Hemopepsia`
 - Package reference: `Meitou.References` **0.51.0**
 - Manifest range: `gameVersion >=0.51.0 <0.52.0`, `apiVersion` 11
-- Shared per-user tools: `%LOCALAPPDATA%\Meitou\shared` — the .NET 11 SDK is
+- Shared per-user tools: `[Meitou shared folder]` — the .NET 11 SDK is
   `dotnet\dotnet.exe`; versioned docs are `docs\v<version>\`
   (`MEITOU_SHARED_ROOT` or `-SharedRoot` overrides the root).
 
 ## Build and test
 
+From the repository root, using `dotnet.exe` from the shared Meitou SDK:
+
 ```powershell
-"$env:LOCALAPPDATA\Meitou\shared\dotnet\dotnet.exe" build Hemopepsia.sln
-"$env:LOCALAPPDATA\Meitou\shared\dotnet\dotnet.exe" test Hemopepsia.sln
+dotnet build Hemopepsia.sln
+dotnet test Hemopepsia.sln
 ```
 
 The adapter build copies `Hemopepsia.Meitou.dll` and `Hemopepsia.Core.dll` into
@@ -39,11 +45,19 @@ The adapter build copies `Hemopepsia.Meitou.dll` and `Hemopepsia.Core.dll` into
 ## Deploy and verify
 
 Close Meitou before deploying. Deployment is an explicit full replace into
-`C:\Games\Kenshi\mods\Hemopepsia`; existing logs there are preserved.
+`[Kenshi installation folder]\mods\Hemopepsia`; existing logs there are
+preserved.
+
+From the repository root in Git Bash:
+
+```bash
+./scripts/deploy.sh
+```
+
+Then from PowerShell:
 
 ```powershell
-& 'C:\Program Files\Git\bin\bash.exe' -lc 'cd /c/Projects/Hemopepsia && ./scripts/deploy.sh'
-.\scripts\verify-release.ps1 -Version 0.51.0 -Saves Opportunix -Label postdeploy -Installed
+.\scripts\verify-release.ps1 -Version 0.51.0 -Saves [savegame] -Label postdeploy -Installed
 ```
 
 `scripts/verify-release.ps1` runs `meitou-tools mod-check` against the packaged
@@ -54,7 +68,7 @@ Meitou launcher / `mods.cfg` like any other mod.
 ## Knowledge base and tools
 
 - The full Meitou **v0.51.0** docs snapshot is in
-  `%LOCALAPPDATA%\Meitou\shared\docs\v0.51.0\` (116 files, including
+  `[Meitou shared folder]\docs\v0.51.0\` (116 files, including
   `modding.md`, the code-mod API reference).
 - `Hemo Wishlist.txt` is the desired functionality; `DESIGN.md` records the
   feasibility assessment, design decisions and implementation status. Read
