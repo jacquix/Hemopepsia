@@ -456,10 +456,38 @@ Verification: clean build (0 warnings, 0 errors), **51/51 tests** pass, and
 headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
 installed build is refreshed.
 
+## D16 — Witness remarks for non-criminal feeding
+
+Added ambient speech-bubble feedback from witnesses when feeding a permitted
+assault victim and no Assault pending state is applied:
+
+- `VampireFeedSystem.MarkAssault` now returns whether the feeder is criminal
+  after the standard Assault/SetPending calls (also treating a pre-existing
+  pending crime as criminal). Only its initial call in `TryBeginFeeding` is
+  used to decide whether the non-criminal remark path runs; later Assault
+  refreshes do not repeat it.
+- New `VampireWitnessRemarks` mirrors the game's witness visibility gates:
+  awake, not dead/incapacitated, free, not imprisoned, not asleep, non-animal,
+  non-player, and seeing the actor with `SightRay.Sees` (with the native
+  `AggroSystem.RangeOf` and sneaking/spot-meter checks). The target and actor
+  are excluded. The nearest visible witness is chosen; if that NPC cannot speak
+  right now, the next visible candidate is tried.
+- One phrase is selected deterministically from the world/actor/tick hash from:
+  `Ugh. Disgusting.`, `Damn cannibals.`, `I'd rather starve.`, `What in the
+  wastes is wrong with you?`, `Keep that bloodsucker away from me.`
+  `DialogueSystem.Say` uses `OnlyWhenFree` and turns the witness toward the
+  feeder. One remark is attempted per non-criminal feeding start; it is
+  display-only, with no new save or schema state.
+
+Verification: clean build (0 warnings, 0 errors), **51/51 tests** pass, and
+headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
+installed build is refreshed.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | **D16 — Witness remarks for non-criminal feeding.** When standard Assault does not establish a pending crime, the nearest actual NPC witness says one random ambient line via the speech-bubble API (`OnlyWhenFree`, facing the feeder). Sight/stealth checks mirror the witness scan; one remark per feeding start. |
 | 2026-12-27 | **D15 — Feed menu visibility for non-selected NPCs.** Removed the menu's Hud requirement; organic/robot checks now use public race/body snapshot data and Hud blood remains an extra guard when available. Live task validation still checks exact blood. |
 | 2026-12-27 | **D14 — Dossier text review.** Accepted the user's revised dossier text; corrected Hemopepsis, adaption and shlocky; rebuilt so the note item's embedded description exactly matches the root file. |
 | 2026-12-27 | **D13 — Kneeling feeding placeholder.** Switched the feeding `ModClip` from `eat` to the existing first-aid `medic` kneel after visual feedback; documented the bespoke animated bite as a shelved future addition. No task logic, tests, or progress-bar changes. |

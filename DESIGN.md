@@ -292,6 +292,18 @@ witness rules.
   and witnesses' hostility or fleeing should come from the existing threat and
   witness systems. A silent legal flag alone would not make feeding feel like
   the aggressive act the wishlist describes.
+- When the target is a permitted assault victim and the feeder had no pending
+  crime, the feeding is non-criminal and the ordinary witness/crime reaction
+  does not fire. For ambient feedback, at that feeding start the mod selects
+  the nearest awake, free, non-player NPC (not the target) that actually sees
+  the actor through the same `SightRay.Sees` test, including the stealth spot
+  check for a sneaking actor. That witness says one randomly selected line
+  from a small pool (`Ugh. Disgusting.`, `Damn cannibals.`, `I'd rather
+  starve.`, `What in the wastes is wrong with you?`, `Keep that bloodsucker
+  away from me.`) in an ambient speech bubble, with `OnlyWhenFree` set so
+  existing dialogue is not interrupted. One witness remarks once per feeding
+  start; the remark is display-only and changes no crime, relation or saved
+  state.
 
 ## Sun exposure (added 2026-12-27)
 

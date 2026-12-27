@@ -366,7 +366,11 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             ((ITaskHandler)movement).Start(world, actorSlot, idle);
         }
 
-        MarkAssault(world, actorSlot, targetSlot, target);
+        bool feedingIsCriminal = MarkAssault(world, actorSlot, targetSlot, target);
+        if (!feedingIsCriminal)
+        {
+            VampireWitnessRemarks.TryReact(world, actorSlot, targetSlot, actor, _purpose);
+        }
     }
 
     private void UpdateFeeding(
@@ -472,26 +476,29 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         return MedicalState.BloodCapacity(target.Race, strength, hasStats, medical.ScaleK, medical.ScaleZ);
     }
 
-    private static void MarkAssault(World world, int actorSlot, int targetSlot, CharacterCold target)
+    /// <summary>Returns true when the feeder is criminal after marking Assault.</summary>
+    private static bool MarkAssault(World world, int actorSlot, int targetSlot, CharacterCold target)
     {
         CrimeSystem? crimes = world.SystemOf<CrimeSystem>();
         if (crimes is null)
         {
-            return;
+            return true;
         }
 
         // Use both the ordinary combat-assault entry and the same pending Assault
         // code directly, so a dead or animal target still produces the standard
         // witnessed-assault state instead of failing the living-victim checks.
+        bool alreadyCriminal = world.Characters.Cold(actorSlot)?.Pending is not null;
         crimes.Assault(world, actorSlot, targetSlot);
         CharacterId targetId = world.Characters.IdOf(targetSlot);
-        crimes.SetPending(
+        bool assaultPending = crimes.SetPending(
             world,
             actorSlot,
             CrimeCode.Assault,
             target.Faction,
             targetId,
             3f);
+        return assaultPending || alreadyCriminal;
     }
 
     private static void TriggerFailedKidnap(

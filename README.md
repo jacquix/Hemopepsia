@@ -51,6 +51,9 @@ copies that package to the default Meitou mod folder,
   pickup-eligibility matching, Kidnap chance/failed reaction where applicable,
   blood-to-hunger transfer, depletion, the feeding `medic` placeholder
   animation, native Stop cleanup and standard Assault reporting.
+- `src/Hemopepsia.Meitou/VampireWitnessRemarks.cs` — ambient disgusted
+  speech-bubble remarks from a visible nearby NPC when non-criminal feeding
+  starts.
 - `src/Hemopepsia.Meitou/VampireUiExtension.cs` — right-click Feed row and the
   cached snapshot/menu data used by its eligibility check.
 - `src/Hemopepsia.Meitou/SunExposureSystem.cs` — the `Sun Exposure` status
