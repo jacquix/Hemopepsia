@@ -528,9 +528,9 @@ Added a directly downloadable, install-ready build to the repository:
   ready `Hemopepsia/` folder.
 - `scripts/package-release.ps1` builds the solution in Release, checks all
   five required files, and regenerates the version-named archive from the
-  manifest version. After the D23 wording rebuild the archive is 39,544 bytes;
-  its SHA-256 is
-  `08d596418fbc7ba484a81a1a487904691c3e584f206e58a1a5428a9637a19f6f`.
+  manifest version. After the D24 feeding-rate rebuild the archive is 39,555
+  bytes; its SHA-256 is
+  `cc518d9904ddf6150d02325406b14d3c2834e78f656d0ee209c70356360a44bf`.
 - Verification extracted the archive into a clean temporary folder and ran
   `meitou-tools mod-check` against that extracted `Hemopepsia` folder for 120
   ticks: PASS. This checks the actual archive payload rather than only the
@@ -590,9 +590,9 @@ and spawned temporary Greenlander, Shek, Hive Worker Drone, Hive Soldier
 Drone, Hive Prince and Scorchlander Vampire characters. Red eyes were visible
 on Greenlander, Scorchlander, Hive Worker Drone and Hive Soldier Drone; Shek
 and Hive Prince had no clean front view in the capture session and remain for
-the user's in-game check. The rebuilt `release/Hemopepsia-0.1.0.zip` is 39,544
+the user's in-game check. The rebuilt `release/Hemopepsia-0.1.0.zip` is 39,555
 bytes, SHA-256
-`08d596418fbc7ba484a81a1a487904691c3e584f206e58a1a5428a9637a19f6f`.
+`cc518d9904ddf6150d02325406b14d3c2834e78f656d0ee209c70356360a44bf`.
 
 ## D23 — Witness wording: corpse muncher
 
@@ -603,10 +603,27 @@ drinking. Updated the built-in fallback, the shipped phrase file, the tests and
 the documentation; rebuilt the release archive. No logic or save shape
 changed.
 
+## D24 — Halve the feeding progression speed
+
+At the user's request, changed the core feeding rate to half its previous
+speed. `VampireFeedingRules.FullDrainSeconds` is now 40 seconds (was 20):
+normalized blood drain falls from 5 to 2.5 percentage points per second, and
+the equal normalized hunger gain falls from 0.15 to 0.075 hunger points per
+second at the 3-point scale. A full pool to the lethal threshold now takes
+about 40 seconds; the target's blood loss and the feeder's hunger fill slow
+together. No API, save shape or UI change was needed.
+
+Updated both feeding-rule tests to the 40-second expectations and the current
+DESIGN summary, rate section and confirmed product details. Verified Debug and
+Release **66/66 tests** and a clean extracted-archive headless `mod-check`.
+Rebuilt the release archive: 39,555 bytes, SHA-256
+`cc518d9904ddf6150d02325406b14d3c2834e78f656d0ee209c70356360a44bf`.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | **D24 — Slower feeding.** Halved both blood loss and normalized hunger gain: full-to-lethal is now 40 seconds (was 20); updated Core rules/tests and current design docs, rebuilt and verified the release archive. |
 | 2026-12-27 | **D23 — Witness wording.** Replaced the default `bloodsucker` line with `Keep that corpse muncher away from me.` in the built-in fallback, shipped phrase file, tests and docs; rebuilt the release archive. |
 | 2026-12-27 | **D22 — Red-eye LookTint.** Added per-vampire red `LookArea.Head` tints from a calibrated 19-texture eye-atlas table, registered through `AddLookExtras`; nine Core tests, clean builds, extracted-archive mod-check and offscreen red-eye captures on four clone races. Rebuilt the release archive. |
 | 2026-12-27 | **D21 — Documentation path cleanup.** Replaced all remaining absolute machine paths and user-profile tool paths across Markdown docs with repository-relative commands and named placeholders; normalized remaining savegame examples and corrected SETUP's API version. |

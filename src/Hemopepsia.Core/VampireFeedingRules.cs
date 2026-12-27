@@ -3,11 +3,11 @@ namespace Hemopepsia.Core;
 /// <summary>
 /// Pure conversion rules for the planned blood-for-hunger replacement.
 /// A full-to-lethal feed spans 2C (blood at +C down to -C) and is intended to
-/// take 20 seconds; hunger gains the same normalized percentage as blood lost.
+/// take 40 seconds; hunger gains the same normalized percentage as blood lost.
 /// </summary>
 public static class VampireFeedingRules
 {
-    public const double FullDrainSeconds = 20.0;
+    public const double FullDrainSeconds = 40.0;
     public const double NormalizedDrainPerSecond = 1.0 / FullDrainSeconds;
     public const float MaxHunger = 3.0f;
 

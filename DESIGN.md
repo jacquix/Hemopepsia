@@ -36,7 +36,7 @@ bugfixing pass.
 | Race clones, creation filter and skin-tone lock | Feasible | Record cloning and clamping are supported; exposing clones only in explicit vampire creation and keeping the tone locked through every editor path need care. |
 | Blood hunger and food lockout | Feasible | Race-level food gating; the effect on every eating path needs in-game tests. |
 | Feed action, chance and cancellation | Feasible | Needs a real character task and alignment with the game's Kidnap eligibility; the rules are now specified. |
-| Constant blood drain to vanilla death | Feasible with a spike | The wishlist now supplies the rate (full to lethal in about 20 s); medical, KO and death integration is the hard part. |
+| Constant blood drain to vanilla death | Feasible with a spike | The current user-tuned rate takes about 40 s full-to-lethal; medical, KO and death integration is the hard part. |
 | Criminal and witnessed behaviour | Feasible | Reuse the standard Assault and witness paths for living and dead targets; reactions still need integration. |
 | Daytime sun exposure for vampire players | Feasible | Register a derived status effect and tick the vanilla acid-rain part damage against weather protection. |
 | Red eyes for cloned vampire races | Feasible, implemented | Use Meitou `LookTint` head-area circles; each head texture needs its own eye-atlas calibration. |
@@ -234,15 +234,17 @@ agree with the game's existing Kidnap and medical paths.
   `+C`; the wishlist's lethal boundary is the threshold at `-C`. That makes
   the usable pool span `2C`, not `C`. The normalized pool is therefore
   `(Blood + C) / (2C)`, with full at 1 and the lethal boundary at 0.
-- Drain at a constant **5 percentage points of that normalized pool per
-  second**, so a full pool reaches the lethal threshold in about 20 seconds.
-  In raw blood points the planned drain is `0.1 * C` per second (for example,
-  10 points/second at `C = 100`) before any ordinary medical changes. A
-  partially drained target takes correspondingly less than 20 seconds.
+- **Slowed rate (2026-12-27):** the original design drained 5 percentage
+  points of the normalized pool per second (20 seconds full-to-lethal). At the
+  user's request that progression is halved: **2.5 percentage points per
+  second**, so a full pool reaches the lethal threshold in about 40 seconds.
+  In raw blood points the drain is `0.05 * C` per second (5 points/second at
+  `C = 100`) before any ordinary medical changes. A partially drained target
+  takes correspondingly less than 40 seconds.
 - Fill the vampire's hunger bar at the same normalized rate: 1% of the target's
   pool restores 1% of the vampire's bar. With hunger on its 0-3 scale, 100%
-  restoration is 3 hunger points, so the full-pool example is 0.15 hunger
-  points per second over 20 seconds.
+  restoration is 3 hunger points, so the full-pool example is 0.075 hunger
+  points per second over 40 seconds.
 - **A full hunger bar does not stop feeding.** Cap the vampire's hunger at 100%
   (3 points); beyond that the feed gives the vampire no further effect. Keep
   draining the target at the same rate and under the same normal blood-loss
@@ -254,7 +256,7 @@ agree with the game's existing Kidnap and medical paths.
   already dead, continue while its blood pool remains above the same depleted
   boundary, then force-stop. Do not stop at zero and do not invent a separate
   zero-blood boundary.
-- The 20-second figure is the feed contribution from a full pool. Ordinary
+- The 40-second figure is the feed contribution from a full pool. Ordinary
   bleeding, healing or other medical processes may still run concurrently
   unless a later decision explicitly suspends them; an already-bleeding target
   may therefore reach the threshold sooner. The exact interaction needs a
@@ -511,7 +513,7 @@ entries but did not get a clean front-facing screenshot in that smoke session.
   prompt in both UI modes, right-click row, cancellation, food lockout, skin
   tone lock (including reset/randomise/import and race or gender switches),
   clone absence outside explicit vampire creation, continued draining at full
-  hunger, the 20-second drain, blood thresholds, death event and witness
+  hunger, the 40-second drain, blood thresholds, death event and witness
   reaction need in-game checks, plus save/reload and mod-removal tests.
 
 ## Proposed implementation order
@@ -568,7 +570,7 @@ normal hunger drain and starvation.
 ### Phase 4 — Feed task (implemented in code, in-game check pending)
 
 Add the menu row, command and task, walk-to-target, the per-target-class
-chance/success rule and failed-kidnap route, the 20-second drain and equal
+chance/success rule and failed-kidnap route, the 40-second drain and equal
 hunger conversion, continued draining at a full hunger bar, target validation,
 all stop conditions and the normal R/Stop path.
 
@@ -623,6 +625,9 @@ determinism, live play, both UI modes and the confirmed product details below.
    floating progress bar. The target's Blood bar and the actor's Hunger bar
    remain the numeric feedback. A bespoke feeding animation is a shelved
    future addition.
+8. **Feeding speed (2026-12-27):** halve the progression speed relative to
+   the original 20-second full-to-lethal design: both blood loss and the
+   equivalent normalized hunger fill now take 40 seconds from a full pool.
 
 The revised wishlist and these clarifications settle the earlier questions
 about UI scope, clone visibility, feed rate, unit conversion, depletion,
