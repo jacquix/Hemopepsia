@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Hemopepsia.Core;
 
 /// <summary>Skill and hunger-tier rules for the Hemopepsia vampirism bonus.</summary>
@@ -21,4 +23,13 @@ public static class VampirismRules
 
     public static float BonusScale(float skillLevel, float hunger) =>
         MathF.Max(0f, float.IsFinite(skillLevel) ? skillLevel : 0f) / 100f * TierFactor(hunger);
+
+    public static string CurrentBonusLine(string statLabel, float skillLevel, float hunger)
+    {
+        ArgumentNullException.ThrowIfNull(statLabel);
+        float percent = BonusScale(skillLevel, hunger) * 100f;
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{statLabel} +{percent:0.00}%");
+    }
 }

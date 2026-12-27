@@ -49,4 +49,15 @@ public sealed class VampirismRulesTests
 
         Assert.True(level >= 1f, $"level after four gains was {level:R}");
     }
+
+    [Theory]
+    [InlineData("Strength", 4f, 2f, "Strength +4.00%")]
+    [InlineData("Toughness", 4f, 1f, "Toughness +2.00%")]
+    [InlineData("Dexterity", 4f, 0.5f, "Dexterity +0.00%")]
+    [InlineData("Perception", 0f, 3f, "Perception +0.00%")]
+    [InlineData("Melee attack", 2.5f, 3f, "Melee attack +2.50%")]
+    public void ProfileBonusLineShowsTheCurrentPercent(string label, float level, float hunger, string expected)
+    {
+        Assert.Equal(expected, VampirismRules.CurrentBonusLine(label, level, hunger));
+    }
 }

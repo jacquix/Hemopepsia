@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using Hemopepsia.Core;
 using Meitou.Data.Gameplay.Bodies;
+using Meitou.Game.Ui;
 using Meitou.Modding;
 using Meitou.Simulation;
 using Meitou.Simulation.Bodies;
@@ -19,6 +20,15 @@ internal sealed class VampirismSystem : ITickSystem, IWorldReady, IModSaveData, 
 
     private const uint LedgerMagic = 0x484D5648;
     private const int LedgerVersion = 1;
+
+    private static readonly string[] DefaultAffects =
+    [
+        "Strength, Toughness, Dexterity and Perception",
+        "Melee attack, melee defence, dodge and martial arts",
+        "Stealth, assassination and athletics",
+    ];
+
+    private static readonly List<string> ProfileAffects = new(DefaultAffects);
 
     private static readonly StatsEnumerated[] Targets =
     [
@@ -55,12 +65,7 @@ internal sealed class VampirismSystem : ITickSystem, IWorldReady, IModSaveData, 
             {
                 Description =
                     "A vampire's strength grows through feeding. At Hunger 200 or more, Vampirism grants its full bonus; at 90 through 199 it grants half. Below 90 it grants none.",
-                Affects =
-                [
-                    "Strength, Toughness, Dexterity and Perception",
-                    "Melee attack, melee defence, dodge and martial arts",
-                    "Stealth, assassination and athletics",
-                ],
+                Affects = ProfileAffects,
                 Training = ["Successful feeding on a new victim"],
                 Start = 0f,
                 Group = GroupName,
@@ -78,6 +83,45 @@ internal sealed class VampirismSystem : ITickSystem, IWorldReady, IModSaveData, 
                 Tags = ImmutableArray.Create("derived", "no-cure"),
                 Priority = 0,
             });
+    }
+
+    /// <summary>
+    /// Rebuilds the selected profile's affected-stat lines from its current
+    /// skill level and Hunger value. Called by both stats-window profile paths.
+    /// </summary>
+    public static void RefreshProfileAffects(CharacterSnapshot? lead)
+    {
+        if (_skill is null)
+        {
+            return;
+        }
+
+        ProfileAffects.Clear();
+        int index = -1;
+        IReadOnlyList<ModSkill> all = ModSkills.All;
+        for (int i = 0; i < all.Count; i++)
+        {
+            if (string.Equals(all[i].Id, SkillId, StringComparison.Ordinal))
+            {
+                index = i;
+                break;
+            }
+        }
+
+        if (lead is null || index < 0 || !VampireUiExtension.IsVampire(lead))
+        {
+            ProfileAffects.AddRange(DefaultAffects);
+            return;
+        }
+
+        IReadOnlyList<float>? levels = lead.ModSkills;
+        float level = levels is not null && index < levels.Count ? levels[index] : 0f;
+        float hunger = lead.Body?.Hunger ?? 0f;
+        foreach (StatsEnumerated stat in Targets)
+        {
+            ProfileAffects.Add(
+                VampirismRules.CurrentBonusLine(StatsWindow.StatLabel(stat), level, hunger));
+        }
     }
 
     public void Ready(World world, bool fromSave)

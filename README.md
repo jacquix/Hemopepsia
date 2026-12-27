@@ -95,10 +95,12 @@ pwsh ./scripts/package-release.ps1
   `src/Hemopepsia.Meitou/VampireCreationNotePatch.cs` — the Wanted-style
   `Tech Hunter's Notes: Hemopepsia` item, whose description is embedded from
   `Tech Hunter's Notes Hemopepsia.txt`, and its once-per-creation grant.
-- `src/Hemopepsia.Meitou/VampirismSystem.cs` and
-  `src/Hemopepsia.Meitou/VampirismUiFilter.cs` — the Vampirism skill, dynamic
-  hunger-tiered attribute/skill modifiers, always-present status effect,
-  per-feeder unique-victim XP ledger and non-vampire UI hiding.
+- `src/Hemopepsia.Meitou/VampirismSystem.cs`,
+  `src/Hemopepsia.Meitou/VampirismUiFilter.cs` and
+  `src/Hemopepsia.Meitou/VampirismProfilePatch.cs` — the Vampirism skill,
+  dynamic hunger-tiered attribute/skill modifiers, always-present status
+  effect, per-feeder unique-victim XP ledger, non-vampire UI hiding, and
+  freshly calculated per-profile bonus values in both stats windows.
 - `src/Hemopepsia.Meitou/HemopepsiaCommands.cs` — local verification commands
   `hemo-debug-race`, `hemo-debug-feed` and `hemo-debug-status`.
 - `mod/Hemopepsia/meitou.json` — manifest (id `hemopepsia`, entry

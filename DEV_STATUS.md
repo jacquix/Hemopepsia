@@ -528,9 +528,9 @@ Added a directly downloadable, install-ready build to the repository:
   ready `Hemopepsia/` folder.
 - `scripts/package-release.ps1` builds the solution in Release, checks all
   five required files, and regenerates the version-named archive from the
-  manifest version. After the D25 Meitou 0.53.0 rebuild the archive is 39,552
+  manifest version. After the D26 profile-display rebuild the archive is 39,706
   bytes; its SHA-256 is
-  `d63886da3cc14e1d93adb93696b0243d913ba550878fec54f7e5aeabb02e2262`.
+  `b96a1ba2bae1e0a3201c87607fd814c9611b548bdf0a5a7b631b8b73d5c561f0`.
 - Verification extracted the archive into a clean temporary folder and ran
   `meitou-tools mod-check` against that extracted `Hemopepsia` folder for 120
   ticks: PASS. This checks the actual archive payload rather than only the
@@ -640,10 +640,35 @@ Updated the project and manifest to Meitou **0.53.0**:
 The headless smoke check proves loading and initialization, not every
 in-game behaviour path; the existing in-game verification note still applies.
 
+## D26 — Live Vampirism bonus breakdown in the character sheet
+
+The Vampirism skill row was visible but its description only listed generic
+groups of affected stats. It now shows the actual current percentage for each
+target, recalculated whenever either stats window builds the profile details:
+
+- `VampirismRules.CurrentBonusLine` formats `<stat> +X.XX%` in invariant
+  culture from the same `BonusScale(level, Hunger)` used by the live modifier.
+- `VampirismSystem.RefreshProfileAffects(CharacterSnapshot?)` reads the
+  profile's own current `ModSkills` level for `hemopepsia.vampirism` and its
+  current `Body.Hunger`, then fills the registered skill's mutable `Affects`
+  list with all 11 target stats using the game's localized stat labels. It
+  does not use the `_appliedScale` cache. Non-vampires, a missing profile or a
+  missing skill index get the original three generic lines.
+- Two Harmony prefixes call it with the exact profile being rendered:
+  `StatsWindow.AddModSkillDescription` for the faithful UI and
+  `MeitouStatsWindow.TryResolveSelectedStat` for the Meitou UI. Thus every
+  description build/frame sees the selected character's live values.
+- Added five inline formatting test cases; the suite is now **71/71**.
+  Verification: clean build, tests pass in Debug and Release, and Meitou
+  0.53.0 headless `mod-check` on `[savegame]` for 120 ticks passes. Rebuilt the
+  release archive: 39,706 bytes, SHA-256
+  `b96a1ba2bae1e0a3201c87607fd814c9611b548bdf0a5a7b631b8b73d5c561f0`.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | **D26 — Live Vampirism bonus breakdown.** Both stats windows now rebuild the skill's Affects list from the selected profile's current level and Hunger: all 11 target stats show their current `+X.XX%` bonus. Added formatting tests and rebuilt the archive. |
 | 2026-12-27 | **D25 — Meitou 0.53.0.** Updated `Meitou.References` and manifest range to 0.53.x, synced docs, updated current version pins, verified clean build, tests, reflection target and 0.53.0 mod-check, and rebuilt the release archive. |
 | 2026-12-27 | **D24 — Slower feeding.** Halved both blood loss and normalized hunger gain: full-to-lethal is now 40 seconds (was 20); updated Core rules/tests and current design docs, rebuilt and verified the release archive. |
 | 2026-12-27 | **D23 — Witness wording.** Replaced the default `bloodsucker` line with `Keep that corpse muncher away from me.` in the built-in fallback, shipped phrase file, tests and docs; rebuilt the release archive. |

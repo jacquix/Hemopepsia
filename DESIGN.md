@@ -26,7 +26,7 @@ wrong shape.
 Phases 1–6 and the sun-exposure, creation-note, Vampirism-skill,
 feeding-animation and red-eye features below are implemented in code. The production
 classes replace the Phase 0 probe names. The verified state at this point is:
-clean build, **66/66 unit tests**, and a headless `meitou-tools mod-check` on
+clean build, **71/71 unit tests**, and a headless `meitou-tools mod-check` on
 `[savegame]` for 120 ticks. The user's initial in-game test confirmed feeding and
 the Assault trigger work. The remaining work is the in-game verification and
 bugfixing pass.
@@ -391,6 +391,16 @@ vampire is and trained by successful feeding.
   the Meitou stats window's skill-column renderer; a postfix on
   `ModSkills.Listed` removes the whole `Vampirism` group when the character
   being displayed is not a Hemopepsia vampire clone.
+- **Fresh bonus breakdown:** before either stats window builds a mod-skill
+  description, a prefix on `StatsWindow.AddModSkillDescription` (faithful) and
+  `MeitouStatsWindow.TryResolveSelectedStat` (Meitou UI) calls
+  `VampirismSystem.RefreshProfileAffects` with that profile's selected
+  `CharacterSnapshot`. The shared `ModSkill.Affects` list is replaced with the
+  11 affected stats, each as `<localized stat name> +X.XX%`. The percentage is
+  recalculated on every call from the profile's current `ModSkills` level and
+  `Body.Hunger` using the same `VampirismRules.BonusScale` formula as the live
+  modifiers; it does not read the system's cached applied scale. Non-vampires
+  and a missing profile get the original three generic lines.
 - **Bonus targets:** Strength, Toughness, Dexterity, Perception; Melee Attack,
   Melee Defence, Dodge, Martial Arts; Stealth, Assassination, Athletics.
   Ranged skills and all other skills are excluded.
