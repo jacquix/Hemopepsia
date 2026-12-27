@@ -435,10 +435,32 @@ Verification: clean build (0 warnings, 0 errors), **51/51 tests** pass, and
 headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
 installed build is refreshed.
 
+## D15 — Feed row for non-selected pointed NPCs
+
+The user reported that Feed only appeared when the target NPC was selected.
+The cause is in the snapshot contract: `CharacterSnapshot.Hud` is a seat-only
+detail, present for selected or inspected characters and null for a merely
+pointed right-click target. `VampireUiExtension.CanFeed` required `Hud` for its
+robot/blood checks, so it refused all non-selected NPCs before reaching the
+public target fields.
+
+- `CanFeed` now requires the public `Body` and `Appearance.Race` and rejects
+  robot races from `race.GetBool("is robot")`.
+- When `Hud` is present (selected/inspected target), its blood-remaining guard
+  still runs. When it is null, the public body/race/down/asleep/animal/faction
+  and carried/prison fields determine menu visibility.
+- Exact blood remaining and other live state remain validated in the task
+  start path; the menu no longer depends on the seat-only Hud detail.
+
+Verification: clean build (0 warnings, 0 errors), **51/51 tests** pass, and
+headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
+installed build is refreshed.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | **D15 — Feed menu visibility for non-selected NPCs.** Removed the menu's Hud requirement; organic/robot checks now use public race/body snapshot data and Hud blood remains an extra guard when available. Live task validation still checks exact blood. |
 | 2026-12-27 | **D14 — Dossier text review.** Accepted the user's revised dossier text; corrected Hemopepsis, adaption and shlocky; rebuilt so the note item's embedded description exactly matches the root file. |
 | 2026-12-27 | **D13 — Kneeling feeding placeholder.** Switched the feeding `ModClip` from `eat` to the existing first-aid `medic` kneel after visual feedback; documented the bespoke animated bite as a shelved future addition. No task logic, tests, or progress-bar changes. |
 | 2026-12-27 | **D12 — Feeding animation.** Extended the Feed task's feeding phase with `ModClip("eat", …)`, refreshes it each tick, and clears only our applied clip on finish, native task end or removal. No progress bar or new animation assets. Build, 51/51 tests and headless mod-check green. |

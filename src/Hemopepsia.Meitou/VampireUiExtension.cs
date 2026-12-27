@@ -118,11 +118,22 @@ internal sealed class VampireUiExtension : IUiExtension
             return false;
         }
 
+        if (target.Body is null
+            || target.Appearance?.Race is not { } race
+            || race.GetBool("is robot", false))
+        {
+            return false;
+        }
+
+        // Hud is a seat-only snapshot detail: it is present for selected or
+        // inspected characters but null for a merely pointed menu target.
+        // Use the public race/body data for the menu; the live task validation
+        // still checks exact blood capacity and remaining blood on start.
         HudView? hud = target.Hud;
-        if (hud is null
-            || hud.Robot
-            || hud.BloodCapacity <= 0f
-            || !VampireFeedingRules.HasBloodRemaining(hud.Blood, hud.BloodCapacity))
+        if (hud is not null
+            && (hud.Robot
+                || hud.BloodCapacity <= 0f
+                || !VampireFeedingRules.HasBloodRemaining(hud.Blood, hud.BloodCapacity)))
         {
             return false;
         }

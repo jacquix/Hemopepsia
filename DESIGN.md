@@ -213,6 +213,13 @@ agree with the game's existing Kidnap and medical paths.
   rows. The menu verb enqueues a mod command; the system validates the actor
   and target, starts a walking-and-feeding task and keeps active feed state
   tied to that task. No world state is changed directly in the UI callback.
+- `CharacterSnapshot.Hud` is a seat-only detail: it exists for selected or
+  inspected characters but is null for a merely pointed right-click target.
+  Do not use it as a requirement for the menu row. Use public snapshot data
+  (`Body`, `Appearance.Race`, `Down`, `Asleep`, `Animal`, `CarriedBy`, `Prison`,
+  faction and friendly data) for non-selected targets; when a Hud is available,
+  its blood capacity/remaining blood is an additional guard. The live task
+  validation remains authoritative for exact blood remaining.
 - The native `stop_movement` action (R by default) ends the running character
   task. Tie feeding to the task's `Start`/`End` lifecycle so this native stop
   ends the feed through the normal path. Do not register a second default-R
