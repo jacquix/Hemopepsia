@@ -414,10 +414,32 @@ Verification: clean build (0 warnings, 0 errors), **51/51 tests** pass, and
 headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
 installed build is refreshed.
 
+## D14 — Dossier text review and in-game description update
+
+The user revised the root dossier text and asked for a spelling pass and for
+the new content to be inserted into the in-game note. Accepted their revised
+wording, including the new "Hereditary?" question and extinction conclusion.
+Spelling/name corrections made:
+
+- `Hemopepsis` → `Hemopepsia`
+- `adaption` → `adaptation`
+- `shlocky` → `schlocky`
+
+Rebuilt the adapter so its embedded `TechHuntersNotes.txt` resource carries
+the revised text. A direct post-build comparison confirmed the embedded
+string and root file are identical. The item record still uses the existing
+late-data clone path, so no code or save-shape change was needed beyond the
+embedded content.
+
+Verification: clean build (0 warnings, 0 errors), **51/51 tests** pass, and
+headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
+installed build is refreshed.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | **D14 — Dossier text review.** Accepted the user's revised dossier text; corrected Hemopepsis, adaption and shlocky; rebuilt so the note item's embedded description exactly matches the root file. |
 | 2026-12-27 | **D13 — Kneeling feeding placeholder.** Switched the feeding `ModClip` from `eat` to the existing first-aid `medic` kneel after visual feedback; documented the bespoke animated bite as a shelved future addition. No task logic, tests, or progress-bar changes. |
 | 2026-12-27 | **D12 — Feeding animation.** Extended the Feed task's feeding phase with `ModClip("eat", …)`, refreshes it each tick, and clears only our applied clip on finish, native task end or removal. No progress bar or new animation assets. Build, 51/51 tests and headless mod-check green. |
 | 2026-12-27 | **D11 — Vampirism skill.** Registered the grouped Thievery-column skill with its full/half/no hunger tiers, 11 cumulative Scale targets, always-present status effect, successful-feed progression calibrated to four new victims for level one, lasting-id ledger for per-feeder victim deduplication, and non-vampire stats-UI hiding. Added persistence schema and 15 rule tests. |
