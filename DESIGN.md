@@ -24,7 +24,7 @@ wrong shape.
 Phases 1–6 and the sun-exposure, creation-note, Vampirism-skill and
 feeding-animation features below are implemented in code. The production
 classes replace the Phase 0 probe names. The verified state at this point is:
-clean build, **51/51 unit tests**, and a headless `meitou-tools mod-check` on
+clean build, **57/57 unit tests**, and a headless `meitou-tools mod-check` on
 Opportunix for 120 ticks. The user's initial in-game test confirmed feeding and
 the Assault trigger work. The remaining work is the in-game verification and
 bugfixing pass.
@@ -298,12 +298,19 @@ witness rules.
   the nearest awake, free, non-player NPC (not the target) that actually sees
   the actor through the same `SightRay.Sees` test, including the stealth spot
   check for a sneaking actor. That witness says one randomly selected line
-  from a small pool (`Ugh. Disgusting.`, `Damn cannibals.`, `I'd rather
-  starve.`, `What in the wastes is wrong with you?`, `Keep that bloodsucker
-  away from me.`) in an ambient speech bubble, with `OnlyWhenFree` set so
-  existing dialogue is not interrupted. One witness remarks once per feeding
-  start; the remark is display-only and changes no crime, relation or saved
-  state.
+  from the user-editable `witness_phrases.txt` in the mod folder in an ambient
+  speech bubble, with `OnlyWhenFree` set so existing dialogue is not
+  interrupted. One witness remarks once per feeding start; the remark is
+  display-only and changes no crime, relation or saved state.
+- **Witness phrase file:** `mod/Hemopepsia/witness_phrases.txt` ships with five
+  default lines (`Ugh. Disgusting.`, `Damn cannibals.`, `I'd rather starve.`,
+  `What in the wastes is wrong with you?`, `Keep that bloodsucker away from
+  me.`). Each line is one phrase; CRLF/LF line breaks are separators. Empty or
+  whitespace-only lines are ignored and leading/trailing whitespace is
+  trimmed, so the number of usable phrases can vary freely. The file is
+  reread on each non-criminal feeding start, so edits apply without a
+  restart. A missing or unreadable file uses the built-in five-line fallback;
+  an existing empty file means witnesses say nothing.
 
 ## Sun exposure (added 2026-12-27)
 

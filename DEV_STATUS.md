@@ -483,10 +483,33 @@ Verification: clean build (0 warnings, 0 errors), **51/51 tests** pass, and
 headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
 installed build is refreshed.
 
+## D17 — User-editable witness phrase file
+
+The fixed witness phrase list is now loaded from
+`mod/Hemopepsia/witness_phrases.txt` (deployed as
+`C:\Games\Kenshi\mods\Hemopepsia\witness_phrases.txt`):
+
+- `WitnessPhraseRules.Parse` in Core trims each line, ignores blank or
+  whitespace-only lines, and accepts any number of remaining phrases in file
+  order. Both LF and CRLF are handled by `File.ReadAllLines`.
+- `VampireWitnessRemarks.Initialize(ModContext)` remembers `context.Folder`
+  and logs the initial line count. At each non-criminal feeding start,
+  `CurrentLines` rereads the file, so edits apply on the next use without a
+  restart. A missing or unreadable file falls back to the five built-in
+  defaults; an existing file with no non-empty lines makes witnesses silent.
+- The five shipping defaults are unchanged and live in the new tracked mod
+  file. No persisted game-data shape was added.
+
+Added six Core parse tests (blank-line filtering, trimming, variable counts,
+and zero-line silence). Verification: clean build (0 warnings, 0 errors),
+**57/57 tests** pass, headless `meitou-tools mod-check` on Opportunix for 120
+ticks passes, and the installed copy contains the phrase file.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | **D17 — Editable witness phrases.** Moved witness lines into `mod/Hemopepsia/witness_phrases.txt`, parsed one phrase per non-blank line with dynamic count, reread on each use, with built-in fallback only for missing/unreadable files. Added Core parsing tests and README editing instructions. |
 | 2026-12-27 | **D16 — Witness remarks for non-criminal feeding.** When standard Assault does not establish a pending crime, the nearest actual NPC witness says one random ambient line via the speech-bubble API (`OnlyWhenFree`, facing the feeder). Sight/stealth checks mirror the witness scan; one remark per feeding start. |
 | 2026-12-27 | **D15 — Feed menu visibility for non-selected NPCs.** Removed the menu's Hud requirement; organic/robot checks now use public race/body snapshot data and Hud blood remains an extra guard when available. Live task validation still checks exact blood. |
 | 2026-12-27 | **D14 — Dossier text review.** Accepted the user's revised dossier text; corrected Hemopepsis, adaption and shlocky; rebuilt so the note item's embedded description exactly matches the root file. |

@@ -53,7 +53,7 @@ copies that package to the default Meitou mod folder,
   animation, native Stop cleanup and standard Assault reporting.
 - `src/Hemopepsia.Meitou/VampireWitnessRemarks.cs` — ambient disgusted
   speech-bubble remarks from a visible nearby NPC when non-criminal feeding
-  starts.
+  starts, using the editable phrase list.
 - `src/Hemopepsia.Meitou/VampireUiExtension.cs` — right-click Feed row and the
   cached snapshot/menu data used by its eligibility check.
 - `src/Hemopepsia.Meitou/SunExposureSystem.cs` — the `Sun Exposure` status
@@ -71,8 +71,24 @@ copies that package to the default Meitou mod folder,
   `hemo-debug-race`, `hemo-debug-feed` and `hemo-debug-status`.
 - `mod/Hemopepsia/meitou.json` — manifest (id `hemopepsia`, entry
   `Hemopepsia.Meitou.HemopepsiaMod`, API 11, game range `>=0.51.0 <0.52.0`).
+- `mod/Hemopepsia/witness_phrases.txt` — user-editable lines spoken by those
+  witnesses.
 - `tests/Hemopepsia.Tests/` — identity, manifest, race-identity, target-policy,
   feeding-maths, sun-protection, note-identity and vampirism tests.
+
+## Editing witness phrases
+
+Edit `mod/Hemopepsia/witness_phrases.txt` in the repository, or the deployed
+copy at `C:\Games\Kenshi\mods\Hemopepsia\witness_phrases.txt`.
+
+- Each non-empty line is one phrase.
+- Line breaks may be LF or CRLF. Leading/trailing whitespace is trimmed, and
+  blank or whitespace-only lines are ignored.
+- Add or remove lines freely; the phrase count adjusts automatically.
+- The file is reread at the next non-criminal feeding start, so edits apply
+  without restarting the game.
+- If the file is deleted or unreadable, five built-in default phrases are
+  used. If it exists but has no non-empty lines, witnesses stay silent.
 
 ## Design status
 

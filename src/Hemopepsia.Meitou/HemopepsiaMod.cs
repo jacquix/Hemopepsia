@@ -24,6 +24,7 @@ public sealed class HemopepsiaMod : IMod, IModDataPhase
         context.Harmony.PatchAll(typeof(HemopepsiaMod).Assembly);
         SunExposureSystem.Register(context);
         VampirismSystem.Register(context);
+        VampireWitnessRemarks.Initialize(context);
         context.AddJobType(VampireFeedSystem.Row, "Feed");
         context.AddSystem(
             ModIdentity.Id,

@@ -1,4 +1,7 @@
 using System.Numerics;
+using System.Text;
+using Hemopepsia.Core;
+using Meitou.Modding;
 using Meitou.Simulation;
 using Meitou.Simulation.Aggro;
 using Meitou.Simulation.Bodies;
@@ -13,7 +16,9 @@ namespace Hemopepsia.Meitou;
 /// <summary>Ambient remarks from nearby non-player witnesses of a legal feeding.</summary>
 internal static class VampireWitnessRemarks
 {
-    private static readonly string[] Lines =
+    private const string PhraseFileName = "witness_phrases.txt";
+
+    private static readonly string[] DefaultLines =
     [
         "Ugh. Disgusting.",
         "Damn cannibals.",
@@ -21,6 +26,32 @@ internal static class VampireWitnessRemarks
         "What in the wastes is wrong with you?",
         "Keep that bloodsucker away from me.",
     ];
+
+    private static string? _folder;
+
+    public static void Initialize(ModContext context)
+    {
+        _folder = context.Folder;
+        string path = Path.Combine(_folder, PhraseFileName);
+        try
+        {
+            if (File.Exists(path))
+            {
+                int count = ReadLines(path).Count;
+                context.Log($"witness phrases: loaded {count} line(s) from {PhraseFileName}");
+            }
+            else
+            {
+                context.Log(
+                    $"witness phrases: {PhraseFileName} not found; using {DefaultLines.Length} built-in defaults");
+            }
+        }
+        catch (Exception exception)
+        {
+            context.LogError(
+                $"witness phrases: could not read {PhraseFileName}; using built-in defaults: {exception.Message}");
+        }
+    }
 
     public static void TryReact(
         World world,
@@ -85,7 +116,13 @@ internal static class VampireWitnessRemarks
             return comparison != 0 ? comparison : left.Slot.CompareTo(right.Slot);
         });
 
-        string line = Lines[SelectLine(world, actorId, purpose)];
+        IReadOnlyList<string> lines = CurrentLines();
+        if (lines.Count == 0)
+        {
+            return;
+        }
+
+        string line = lines[SelectLine(world, actorId, purpose, lines.Count)];
         foreach ((float _, int slot) in candidates)
         {
             float vision = AggroSystem.RangeOf(characters.Cold(slot)!, sight);
@@ -118,14 +155,40 @@ internal static class VampireWitnessRemarks
         }
     }
 
-    private static int SelectLine(World world, CharacterId actorId, RngPurpose purpose)
+    private static int SelectLine(World world, CharacterId actorId, RngPurpose purpose, int lineCount)
     {
         ulong roll = Rng.Hash(
             world.Seed,
             Rng.Key(actorId),
             purpose,
             unchecked((ulong)world.Tick + 0x9E3779B97F4A7C15UL));
-        int index = (int)(Rng.Float(roll) * Lines.Length);
-        return Math.Clamp(index, 0, Lines.Length - 1);
+        int index = (int)(Rng.Float(roll) * lineCount);
+        return Math.Clamp(index, 0, lineCount - 1);
+    }
+
+    private static IReadOnlyList<string> CurrentLines()
+    {
+        if (_folder is not null)
+        {
+            string path = Path.Combine(_folder, PhraseFileName);
+            try
+            {
+                if (File.Exists(path))
+                {
+                    return ReadLines(path);
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // A transient or invalid edit must not stop the feeding system.
+            }
+        }
+
+        return DefaultLines;
+    }
+
+    private static IReadOnlyList<string> ReadLines(string path)
+    {
+        return WitnessPhraseRules.Parse(File.ReadAllLines(path, Encoding.UTF8));
     }
 }
