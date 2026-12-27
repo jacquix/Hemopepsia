@@ -1,8 +1,8 @@
 # Hemopepsia — Design and Feasibility Notes
 
-> **Status:** phases 1–6 and the 2026-12-27 sun-exposure and creation-note
-> features are implemented in code. Initial in-game feeding/Assault testing
-> passed; bugfixing continues.
+> **Status:** phases 1–6 and the 2026-12-27 sun-exposure, creation-note and
+> Vampirism-skill features are implemented in code. Initial in-game
+> feeding/Assault testing passed; bugfixing continues.
 > **Requirements:** `Hemo Wishlist.txt`.
 > **Basis:** the pinned Meitou v0.51.0 documentation and inspection of the
 > installed v0.51.0 runtime assemblies. This is static investigation, not an
@@ -21,12 +21,12 @@ wrong shape.
 
 ## Implementation status
 
-Phases 1–6 and the sun-exposure and creation-note features below are
-implemented in code. The production classes replace the Phase 0 probe names.
-The verified state at this point is: clean build, **36/36 unit tests**, and a
-headless `meitou-tools mod-check` on Opportunix for 120 ticks. The user's
-initial in-game test confirmed feeding and the Assault trigger work. The
-remaining work is the in-game verification/bugfixing pass.
+Phases 1–6 and the sun-exposure, creation-note and Vampirism-skill features
+below are implemented in code. The production classes replace the Phase 0
+probe names. The verified state at this point is: clean build, **51/51 unit
+tests**, and a headless `meitou-tools mod-check` on Opportunix for 120 ticks.
+The user's initial in-game test confirmed feeding and the Assault trigger
+work. The remaining work is the in-game verification/bugfixing pass.
 
 | Area | Feasibility | Main cost or risk |
 | --- | --- | --- |
@@ -342,6 +342,52 @@ its readable text is the exact contents of
 - No new saved state is needed: the granted note is an ordinary inventory item
   and the item definition comes from the mod's data.
 
+## Vampirism skill (added 2026-12-27)
+
+The user requested a custom **Vampirism** skill whose level is a direct
+percentage bonus to attributes and selected skills, scaled by how well-fed the
+vampire is and trained by successful feeding.
+
+- **Registration and UI:** `AddSkill` registers
+  `hemopepsia.vampirism` in `SkillColumn.Thievery`, `Start = 0`, with
+  `Group = "Vampirism"` so it appears under its own group heading at the foot
+  of the Thievery column. All characters have the skill at 0 unless trained.
+  A pair of Harmony context patches wraps the faithful stats column builder and
+  the Meitou stats window's skill-column renderer; a postfix on
+  `ModSkills.Listed` removes the whole `Vampirism` group when the character
+  being displayed is not a Hemopepsia vampire clone.
+- **Bonus targets:** Strength, Toughness, Dexterity, Perception; Melee Attack,
+  Melee Defence, Dodge, Martial Arts; Stealth, Assassination, Athletics.
+  Ranged skills and all other skills are excluded.
+- **Bonus calculation:** every living Hemopepsia vampire (player or NPC) gets
+  character-scoped `ModifierOp.Scale` terms under key
+  `hemopepsia.vampirism`, one per target. The scale is
+  `skillLevel / 100 × tierFactor`; full tier is 1 at Hunger 2.0 or more (HUD
+  200+), half tier is 0.5 from 0.9 through less than 2.0 (HUD 90–199), and
+  below 0.9 is zero. The official modifier table sums scale terms with racial
+  and other effects, then applies its usual injury/hunger/etc. multipliers, so
+  the bonus is cumulative rather than a replacement.
+- **Status effect:** a single `hemopepsia.vampirism` effect, named
+  `Vampirism`, is present on every living Hemopepsia vampire including at
+  skill level 0 and at hunger below 90. It is a Good-tone display qualifier
+  with no stat terms of its own; the dynamically calculated per-character
+  Scale terms carry the actual tiered bonus. It is removed when the character
+  is no longer a living vampire.
+- **Progression:** the first successful feed-start after the Kidnap roll (or
+  the unconditional start) on each new victim calls
+  `ModSkill.Gain(stats, 0.2519f)`. That amount is calibrated against the
+  normal cap-101 `CoreGain` curve so four gains from level 0 cross level 1
+  (`0.25` alone stops just short). Any target type gives the same amount; the
+  same feeder cannot earn XP from the same victim twice. The pair is kept as a
+  lasting-id ledger in the mod's `IModSaveData` entry
+  `hemopepsia.vampirism` (see `DATA_SCHEMA.md`), so reloading a save does not
+  reset that progress. Failed rolls, approach cancellations and already
+  credited victims give no gain.
+- **Persistence:** skill level and status effects use the game's own saved
+  fields. Character modifier sets are rebuilt on every loaded world from
+  those fields and the current hunger tier. The reward ledger is the only new
+  custom saved shape.
+
 ## Cross-cutting constraints
 
 - **API level:** the scaffolding manifest originally declared API 3. The
@@ -466,10 +512,20 @@ determinism, live play, both UI modes and the confirmed product details below.
    vampire's inventory. Its readable text is the repository's
    `Tech Hunter's Notes Hemopepsia.txt`; it uses the common Wanted-note item
    properties.
+6. **Vampirism (2026-12-27):** the custom Vampirism skill sits in the
+   Thievery column under its own Vampirism group and is hidden for
+   non-vampires. Its level adds a percentage scale to all four attributes, the
+   four Combat-group skills, and Stealth, Assassination and Athletics; Ranged
+   skills are excluded. The bonus is full at Hunger 200+, half at 90–199, and
+   none below 90, applies to NPC Hemopepsia vampires too, and is cumulative
+   through the normal modifier table. The single tiered Vampirism status
+   effect is shown on vampires even at level 0. One new victim gives the same
+   game-curve gain, calibrated so four fresh level-0 victims reach level 1;
+   repeated feeding on the same victim by the same feeder gives no further XP.
 
 The revised wishlist and these clarifications settle the earlier questions
 about UI scope, clone visibility, feed rate, unit conversion, depletion,
 full-hunger continuation, animal/dead handling, failed attempts and the
 criminal route. The later pickup-eligibility clarification above is also
-settled, as are sun exposure and the creation note. No product questions remain
-open; the remaining work is in-game verification and bugfixing.
+settled, as are sun exposure, the creation note and Vampirism. No product
+questions remain open; the remaining work is in-game verification and bugfixing.

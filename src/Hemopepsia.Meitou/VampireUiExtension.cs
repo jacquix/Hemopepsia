@@ -10,6 +10,7 @@ internal static class HemopepsiaRuntime
 {
     public static VampireFeedSystem? Feed;
     public static SunExposureSystem? Sun;
+    public static VampirismSystem? Vampirism;
 }
 
 internal static class VampireUiCache
@@ -156,7 +157,7 @@ internal sealed class VampireUiExtension : IUiExtension
         return true;
     }
 
-    private static bool IsVampire(CharacterSnapshot character)
+    internal static bool IsVampire(CharacterSnapshot character)
     {
         return VampireRaceCatalog.IsVampire(character.Appearance?.Race)
             || VampireRaceCatalog.IsVampire(character.OwnAppearance?.Race);

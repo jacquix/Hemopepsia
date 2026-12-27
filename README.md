@@ -5,8 +5,8 @@ Hemopepsia is an independent **Meitou code mod** for Kenshi, targeting Meitou
 in place in code; build, unit tests and a headless load check are green.
 Initial in-game feeding and Assault testing passed; continued in-game
 verification and bugfixing are in progress. The daytime vampire sun-exposure
-status effect and the creation note item are implemented and awaiting their
-in-game checks.
+status effect, the creation note item and the Vampirism skill are implemented
+and awaiting their in-game checks.
 
 ## Requirements
 
@@ -37,7 +37,7 @@ copies that package to the default Meitou mod folder,
 ## Current implementation
 
 - `src/Hemopepsia.Core/` — pure feeding maths, race identity and target-policy
-  and sun-exposure rules, with unit tests.
+  sun-exposure and vampirism rules, with unit tests.
 - `src/Hemopepsia.Meitou/VampireRaceCatalog.cs` — creates an organic playable
   clone for each available race in the late data pass.
 - `src/Hemopepsia.Meitou/VampireCreation.cs` — shared Yes/No vampire-start
@@ -59,12 +59,16 @@ copies that package to the default Meitou mod folder,
   `src/Hemopepsia.Meitou/VampireCreationNotePatch.cs` — the Wanted-style
   `Tech Hunter's Notes: Hemopepsia` item, whose description is embedded from
   `Tech Hunter's Notes Hemopepsia.txt`, and its once-per-creation grant.
+- `src/Hemopepsia.Meitou/VampirismSystem.cs` and
+  `src/Hemopepsia.Meitou/VampirismUiFilter.cs` — the Vampirism skill, dynamic
+  hunger-tiered attribute/skill modifiers, always-present status effect,
+  per-feeder unique-victim XP ledger and non-vampire UI hiding.
 - `src/Hemopepsia.Meitou/HemopepsiaCommands.cs` — local verification commands
   `hemo-debug-race`, `hemo-debug-feed` and `hemo-debug-status`.
 - `mod/Hemopepsia/meitou.json` — manifest (id `hemopepsia`, entry
   `Hemopepsia.Meitou.HemopepsiaMod`, API 11, game range `>=0.51.0 <0.52.0`).
 - `tests/Hemopepsia.Tests/` — identity, manifest, race-identity, target-policy,
-  feeding-maths, sun-protection and note-identity tests.
+  feeding-maths, sun-protection, note-identity and vampirism tests.
 
 ## Design status
 
@@ -72,5 +76,7 @@ copies that package to the default Meitou mod folder,
 and staged implementation plan for `Hemo Wishlist.txt`. The code implements
 those phases; the remaining work is the planned in-game verification and
 bugfixing pass.
+
+`DATA_SCHEMA.md` records Hemopepsia's custom `IModSaveData` ledger.
 
 See `AGENTS.md` for workspace rules and `DEV_STATUS.md` for the current status.

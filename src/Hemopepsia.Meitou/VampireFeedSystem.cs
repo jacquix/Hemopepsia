@@ -340,6 +340,8 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             _lastRoll = 0f;
         }
 
+        world.SystemOf<VampirismSystem>()?.AwardSuccessfulFeed(world, actorSlot, targetSlot);
+
         feed.Capacity = capacity;
         feed.StartBlood = targetMedical.Blood;
         feed.StartTick = world.Tick;

@@ -23,10 +23,15 @@ public sealed class HemopepsiaMod : IMod, IModDataPhase
         HemopepsiaNote.Initialize(context);
         context.Harmony.PatchAll(typeof(HemopepsiaMod).Assembly);
         SunExposureSystem.Register(context);
+        VampirismSystem.Register(context);
         context.AddJobType(VampireFeedSystem.Row, "Feed");
         context.AddSystem(
             ModIdentity.Id,
             _ => new VampireFeedSystem(context.Data, context.RngPurpose),
+            SystemAnchor.End);
+        context.AddSystem(
+            ModIdentity.Id + ".vampirism",
+            _ => new VampirismSystem(),
             SystemAnchor.End);
         context.AddSystem(
             ModIdentity.Id + ".sun-exposure",

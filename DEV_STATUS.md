@@ -1,7 +1,7 @@
 # Hemopepsia — Developer Status
 
 > **Snapshot:** 2026-12-27
-> **Phase:** full implementation plus daytime sun exposure and the creation note in code; build, tests and headless load check green; in-game verification pending.
+> **Phase:** full implementation plus daytime sun exposure, the creation note and Vampirism in code; build, tests and headless load check green; in-game verification pending.
 
 ## Current state
 
@@ -30,6 +30,10 @@
 - D10 adds the `Tech Hunter's Notes: Hemopepsia` item and grants one to the
   main created player vampire when an explicit vampire start is confirmed.
   Its text is embedded from the root note file.
+- D11 adds the custom Vampirism skill in the Thievery column, its
+  hunger-tiered attribute/skill bonus, always-present status effect, unique
+  victim feeding progression and a saved per-feeder victim ledger. The skill
+  group is hidden for non-vampires in both stats-window UIs.
 - `DESIGN.md` records the feasibility assessment and working design for
   `Hemo Wishlist.txt`; all product clarifications received in planning are
   recorded and no product questions remain open.
@@ -307,10 +311,60 @@ Verification: build clean (0 warnings, 0 errors), **36/36 tests** pass, and
 headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
 installed build is refreshed. In-game confirmation of the note is pending.
 
+## D11 — Vampirism skill
+
+Implemented the user's skill design:
+
+- **Skill registration/UI:** `AddSkill` adds `hemopepsia.vampirism`, label
+  `Vampirism`, `SkillColumn.Thievery`, `Start = 0`, `Group = "Vampirism"`.
+  Both stats-window implementations (faithful `StatsWindow.StatColumn.Add` and
+  Meitou `MeitouStatsWindow.DrawSkillColumn`) are wrapped with a thread-local
+  lead context; a `ModSkills.Listed` postfix removes the whole Vampirism group
+  when that lead is absent or not a Hemopepsia vampire clone.
+- **Bonus targets:** Strength, Toughness, Dexterity, Perception; Melee Attack,
+  Melee Defence, Dodge, Martial Arts; Stealth, Assassination and Athletics.
+  Ranged skills, weapon skills and every other skill are excluded.
+- **Dynamic bonus:** every living Hemopepsia vampire (player or future NPC)
+  gets a character modifier set under `world.Modifiers.ForCharacter(id)` with
+  key `hemopepsia.vampirism`. Each of the 11 targets has one
+  `ModifierOp.Scale` term with amount
+  `skillLevel / 100 × tierFactor`: full factor 1 at Hunger ≥ 2.0 (HUD 200+),
+  half factor 0.5 at 0.9 ≤ Hunger < 2.0 (HUD 90–199), none below 0.9. Scale is
+  the engine's cumulative modifier operation, so other bonuses/penalties and
+  injuries combine as usual. Terms are only rewritten when the desired scale
+  changes; the cache is cleared on `IWorldReady`.
+- **Status effect:** one Good-tone `StatusEffect` named `Vampirism`
+  (`hemopepsia.vampirism`) is applied with infinite duration to every living
+  vampire, including at skill 0 and any hunger tier, and removed when no
+  longer a living vampire. It has no terms itself; the dynamic modifier terms
+  carry the actual bonus. It is tagged `derived` and `no-cure`.
+- **Progression:** `VampireFeedSystem.TryBeginFeeding` calls the vampirism
+  system after a successful Kidnap roll / unconditional start and before the
+  feeding phase. On a new victim the skill calls
+  `ModSkill.Gain(stats, 0.2519f)`. On the cap-101 game curve four gains from 0
+  cross level 1 (0.25 alone would reach only about 0.993). Every target type
+  gives the same gain. The same feeder cannot gain twice from the same victim:
+  the pair is stored as two `LastingId` values.
+- **Persistence:** `VampirismSystem` implements `IModSaveData` under the system
+  name `hemopepsia.vampirism`; it writes/reads a versioned, sorted binary
+  ledger (documented in `DATA_SCHEMA.md`) and implements `IStateHashed`.
+  `GetOrGive` creates lasting ids on the first successful feed; saving uses
+  the stored ids and does not touch the world.
+
+Added `VampirismRules` in Core with threshold/scale/XP-curve tests, the
+vampirism system and UI filter, and `vampirism.*` diagnostics in
+`hemo-debug-status`.
+
+Verification: clean build (0 warnings, 0 errors), **51/51 tests** pass, and
+headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
+installed build is refreshed. In-game confirmation of skill values, UI hiding
+and the saved ledger is pending.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | **D11 — Vampirism skill.** Registered the grouped Thievery-column skill with its full/half/no hunger tiers, 11 cumulative Scale targets, always-present status effect, successful-feed progression calibrated to four new victims for level one, lasting-id ledger for per-feeder victim deduplication, and non-vampire stats-UI hiding. Added persistence schema and 15 rule tests. |
 | 2026-12-27 | **D10 — Creation note item.** Added the `Tech Hunter's Notes: Hemopepsia` item cloned from a Wanted note with its description embedded from the root text file, plus a finish-creation hook granting one note to the initial player vampire. Added identity tests and note diagnostics; build, 36/36 tests and headless mod-check green. |
 | 2026-12-27 | **D9 — Daytime sun exposure for player vampires.** Registered the derived "Sun Exposure" status effect and added a sun-exposure tick system applying vanilla acid-rain part damage to player-owned Hemopepsia vampires only; clouds, rain and Deadlands protection use the agreed max-combination formula. Added pure rules/tests and status diagnostics. |
 | 2026-12-27 | **D8 — Pick-up-based Feed availability.** Expanded living NPC Feed rows to down/asleep pick-up candidates outside the player's faction and non-friendly targets, rolling only where Kidnap is offered; plain Pick Up feeds with no roll. Updated policy, UI, live validation and tests. |
