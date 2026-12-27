@@ -1,8 +1,8 @@
 # Hemopepsia — Design and Feasibility Notes
 
-> **Status:** phases 1–6 and the 2026-12-27 sun-exposure, creation-note and
-> Vampirism-skill features are implemented in code. Initial in-game
-> feeding/Assault testing passed; bugfixing continues.
+> **Status:** phases 1–6 and the 2026-12-27 sun-exposure, creation-note,
+> Vampirism-skill and feeding-animation features are implemented in code.
+> Initial in-game feeding/Assault testing passed; bugfixing continues.
 > **Requirements:** `Hemo Wishlist.txt`.
 > **Basis:** the pinned Meitou v0.51.0 documentation and inspection of the
 > installed v0.51.0 runtime assemblies. This is static investigation, not an
@@ -21,12 +21,13 @@ wrong shape.
 
 ## Implementation status
 
-Phases 1–6 and the sun-exposure, creation-note and Vampirism-skill features
-below are implemented in code. The production classes replace the Phase 0
-probe names. The verified state at this point is: clean build, **51/51 unit
-tests**, and a headless `meitou-tools mod-check` on Opportunix for 120 ticks.
-The user's initial in-game test confirmed feeding and the Assault trigger
-work. The remaining work is the in-game verification/bugfixing pass.
+Phases 1–6 and the sun-exposure, creation-note, Vampirism-skill and
+feeding-animation features below are implemented in code. The production
+classes replace the Phase 0 probe names. The verified state at this point is:
+clean build, **51/51 unit tests**, and a headless `meitou-tools mod-check` on
+Opportunix for 120 ticks. The user's initial in-game test confirmed feeding and
+the Assault trigger work. The remaining work is the in-game verification and
+bugfixing pass.
 
 | Area | Feasibility | Main cost or risk |
 | --- | --- | --- |
@@ -388,6 +389,26 @@ vampire is and trained by successful feeding.
   those fields and the current hunger tier. The reward ledger is the only new
   custom saved shape.
 
+## Feeding animation (added 2026-12-27)
+
+The user requested visual feedback for the feeding state, then chose the
+existing `eat` animation without the optional floating progress bar.
+
+- During the feeding phase, `VampireFeedSystem.UpdateFeeding` sets the actor's
+  `CharacterCold.ModClip` to `new ModClip("eat", world.Tick + 1)` on every tick
+  while the feed is draining. `eat` is the base game's looping,
+  whole-body `cannibaleating` clip used by its eating actions. It needs no new
+  skeleton animation asset.
+- The forced clip starts with the first drain tick and loops while feeding
+  continues; normal approach movement still uses its own animations.
+- The active feed remembers the exact `ModClip` it applied. `Finish`,
+  the native task-end handler and `RemoveWithoutEnding` clear that clip only if
+  the actor still holds it; the short `until` also expires it naturally if a
+  path stops running. A different mod's replacement clip is not cleared.
+- `ModClip` affects the displayed pose only; it does not move the simulated
+  character, change reach, or add save data. The actor's target stays at the
+  normal feeding position, so the visual fit is left for in-game adjustment.
+
 ## Cross-cutting constraints
 
 - **API level:** the scaffolding manifest originally declared API 3. The
@@ -522,10 +543,15 @@ determinism, live play, both UI modes and the confirmed product details below.
    effect is shown on vampires even at level 0. One new victim gives the same
    game-curve gain, calibrated so four fresh level-0 victims reach level 1;
    repeated feeding on the same victim by the same feeder gives no further XP.
+7. **Feeding animation (2026-12-27):** play the existing looping `eat` clip on
+   the feeding actor during the feeding phase, with no floating progress bar.
+   The target's Blood bar and the actor's Hunger bar remain the numeric
+   feedback; visual alignment of the clip is for the in-game test pass.
 
 The revised wishlist and these clarifications settle the earlier questions
 about UI scope, clone visibility, feed rate, unit conversion, depletion,
 full-hunger continuation, animal/dead handling, failed attempts and the
 criminal route. The later pickup-eligibility clarification above is also
 settled, as are sun exposure, the creation note and Vampirism. No product
-questions remain open; the remaining work is in-game verification and bugfixing.
+questions remain open. The feeding animation is implemented and awaiting the
+user's in-game adjustment test.

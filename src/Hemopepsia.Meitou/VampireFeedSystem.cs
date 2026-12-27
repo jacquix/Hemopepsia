@@ -8,6 +8,7 @@ using Meitou.Simulation.Ai;
 using Meitou.Simulation.Aggro;
 using Meitou.Simulation.Bodies;
 using Meitou.Simulation.Carrying;
+using Meitou.Simulation.Carriers;
 using Meitou.Simulation.Combat;
 using Meitou.Simulation.Crime;
 using Meitou.Simulation.Dialogue;
@@ -25,6 +26,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     private const float FeedReach = 3.0f;
     private const long CrimeRefreshTicks = 15;
     private const long RetryApproachTicks = 15;
+    private const string FeedingClipName = "eat";
 
     private enum FeedPhase
     {
@@ -43,6 +45,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         public long NextCrimeTick { get; set; }
         public long NextApproachTick { get; set; }
         public bool NeedsKidnapRoll { get; set; }
+        public ModClip? AppliedClip { get; set; }
         public string StopReason { get; set; } = "";
     }
 
@@ -98,14 +101,14 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         {
             if (!TryResolve(world, actorSlot, feed.Actor, out CharacterCold? actor, out CharacterHot actorHot))
             {
-                RemoveWithoutEnding(actorSlot, "actor-gone");
+                RemoveWithoutEnding(world, actorSlot, "actor-gone");
                 continue;
             }
 
             MedicalState? actorMedical = actor!.Medical;
             if (actorMedical is null || actorMedical.Dead)
             {
-                RemoveWithoutEnding(actorSlot, "actor-dead");
+                RemoveWithoutEnding(world, actorSlot, "actor-dead");
                 continue;
             }
 
@@ -241,6 +244,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         }
 
         string why = feed.StopReason.Length > 0 ? feed.StopReason : reason.ToString();
+        ClearFeedingClip(world, actorSlot, feed);
         _lastEvent = FormattableString.Invariant(
             $"ended:{reason};why={why};tick={world.Tick};blood={_lastBlood:F4}");
     }
@@ -377,7 +381,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     {
         if (actor.Running?.Row != Row)
         {
-            RemoveWithoutEnding(actorSlot, "task-no-longer-running");
+            RemoveWithoutEnding(world, actorSlot, "task-no-longer-running");
             return;
         }
 
@@ -399,6 +403,10 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             Finish(world, actorSlot, "target-already-depleted");
             return;
         }
+
+        var clip = new ModClip(FeedingClipName, world.Tick + 1);
+        actor.ModClip = clip;
+        feed.AppliedClip = clip;
 
         double tickSeconds = world.TickSeconds;
         targetMedical.Blood -= (float)VampireFeedingRules.BloodDrainPerTick(feed.Capacity, tickSeconds);
@@ -544,6 +552,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         }
 
         feed.StopReason = why;
+        ClearFeedingClip(world, actorSlot, feed);
         if (why == "depleted")
         {
             _completed++;
@@ -561,12 +570,28 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         }
     }
 
-    private void RemoveWithoutEnding(int actorSlot, string why)
+    private void RemoveWithoutEnding(World world, int actorSlot, string why)
     {
-        if (_active.Remove(actorSlot))
+        if (_active.Remove(actorSlot, out ActiveFeed? feed))
         {
+            ClearFeedingClip(world, actorSlot, feed);
             _lastEvent = $"removed:{why}";
         }
+    }
+
+    private static void ClearFeedingClip(World world, int actorSlot, ActiveFeed feed)
+    {
+        if (feed.AppliedClip is not { } applied)
+        {
+            return;
+        }
+
+        if (world.Characters.Cold(actorSlot) is { } actor && actor.ModClip == applied)
+        {
+            actor.ModClip = null;
+        }
+
+        feed.AppliedClip = null;
     }
 
     private static bool TryResolve(

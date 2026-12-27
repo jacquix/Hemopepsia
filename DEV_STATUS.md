@@ -1,7 +1,7 @@
 # Hemopepsia — Developer Status
 
 > **Snapshot:** 2026-12-27
-> **Phase:** full implementation plus daytime sun exposure, the creation note and Vampirism in code; build, tests and headless load check green; in-game verification pending.
+> **Phase:** full implementation plus daytime sun exposure, the creation note, Vampirism and the feeding animation in code; build, tests and headless load check green; in-game verification pending.
 
 ## Current state
 
@@ -34,6 +34,8 @@
   hunger-tiered attribute/skill bonus, always-present status effect, unique
   victim feeding progression and a saved per-feeder victim ledger. The skill
   group is hidden for non-vampires in both stats-window UIs.
+- D12 adds the existing `eat` animation to the feeding phase through
+  `CharacterCold.ModClip`; the floating progress bar was not added.
 - `DESIGN.md` records the feasibility assessment and working design for
   `Hemo Wishlist.txt`; all product clarifications received in planning are
   recorded and no product questions remain open.
@@ -360,10 +362,37 @@ headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
 installed build is refreshed. In-game confirmation of skill values, UI hiding
 and the saved ledger is pending.
 
+## D12 — Feeding animation
+
+Added feeding-state animation after the user chose the existing `eat` clip and
+declined the optional floating bar:
+
+- During `VampireFeedSystem.UpdateFeeding`, after the validity/reach checks
+  and before the blood drain, the actor receives
+  `CharacterCold.ModClip = new ModClip("eat", world.Tick + 1)` on every
+  feeding tick. `eat` is the existing whole-body looping `cannibaleating`
+  animation record; approach still uses normal movement animations.
+- `ActiveFeed.AppliedClip` records the exact clip value applied. `Finish`, the
+  native `Ended` task callback and `RemoveWithoutEnding` call
+  `ClearFeedingClip`, which clears `ModClip` only when it is still ours. The
+  one-tick `Until` also lets the forced clip lapse if an unexpected path stops
+  refreshing it.
+- `RemoveWithoutEnding` now takes the `World` so it can clear this display
+  state on actor-dead/task-no-longer-running paths.
+- The animation is display-only: no position, reach, blood drain, save data or
+  state shape changed. The target's Blood bar and actor's Hunger bar remain
+  the numeric feedback.
+
+Verification: clean build (0 warnings, 0 errors), **51/51 tests** pass, and
+headless `meitou-tools mod-check` on Opportunix for 120 ticks passes. The
+installed build is refreshed. In-game visual alignment is left to the user's
+adjustment pass.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | **D12 — Feeding animation.** Extended the Feed task's feeding phase with `ModClip("eat", …)`, refreshes it each tick, and clears only our applied clip on finish, native task end or removal. No progress bar or new animation assets. Build, 51/51 tests and headless mod-check green. |
 | 2026-12-27 | **D11 — Vampirism skill.** Registered the grouped Thievery-column skill with its full/half/no hunger tiers, 11 cumulative Scale targets, always-present status effect, successful-feed progression calibrated to four new victims for level one, lasting-id ledger for per-feeder victim deduplication, and non-vampire stats-UI hiding. Added persistence schema and 15 rule tests. |
 | 2026-12-27 | **D10 — Creation note item.** Added the `Tech Hunter's Notes: Hemopepsia` item cloned from a Wanted note with its description embedded from the root text file, plus a finish-creation hook granting one note to the initial player vampire. Added identity tests and note diagnostics; build, 36/36 tests and headless mod-check green. |
 | 2026-12-27 | **D9 — Daytime sun exposure for player vampires.** Registered the derived "Sun Exposure" status effect and added a sun-exposure tick system applying vanilla acid-rain part damage to player-owned Hemopepsia vampires only; clouds, rain and Deadlands protection use the agreed max-combination formula. Added pure rules/tests and status diagnostics. |
