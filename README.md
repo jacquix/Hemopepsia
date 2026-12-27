@@ -1,7 +1,7 @@
 # Hemopepsia
 
 Hemopepsia is an independent **Meitou code mod** for Kenshi, targeting Meitou
-**0.51.0** and code-mod API 11. The implementation described in `DESIGN.md` is
+**0.53.0** and code-mod API 11. The implementation described in `DESIGN.md` is
 in place in code; build, unit tests and a headless load check are green.
 Initial in-game feeding and Assault testing passed; continued in-game
 verification and bugfixing are in progress. The daytime vampire sun-exposure
@@ -11,8 +11,8 @@ kneeling `medic` placeholder animation on the actor.
 
 ## Requirements
 
-- Kenshi with MeitouClient **0.51.x**
-- The shared per-user .NET 11 SDK and Meitou v0.51.0 tools described in
+- Kenshi with MeitouClient **0.53.x**
+- The shared per-user .NET 11 SDK and Meitou v0.53.0 tools described in
   `SETUP.md`
 
 Meitou docs are cached per version in the shared Meitou folder; refresh them
@@ -36,7 +36,7 @@ With Meitou closed, from the repository root in Git Bash:
 Optional headless check from PowerShell:
 
 ```powershell
-.\scripts\verify-release.ps1 -Version 0.51.0 -Saves [savegame] -Label postdeploy -Installed
+.\scripts\verify-release.ps1 -Version 0.53.0 -Saves [savegame] -Label postdeploy -Installed
 ```
 
 The build copies the adapter and Core DLLs into `mod/Hemopepsia/`; deployment
@@ -102,7 +102,7 @@ pwsh ./scripts/package-release.ps1
 - `src/Hemopepsia.Meitou/HemopepsiaCommands.cs` — local verification commands
   `hemo-debug-race`, `hemo-debug-feed` and `hemo-debug-status`.
 - `mod/Hemopepsia/meitou.json` — manifest (id `hemopepsia`, entry
-  `Hemopepsia.Meitou.HemopepsiaMod`, API 11, game range `>=0.51.0 <0.52.0`).
+  `Hemopepsia.Meitou.HemopepsiaMod`, API 11, game range `>=0.53.0 <0.54.0`).
 - `mod/Hemopepsia/witness_phrases.txt` — user-editable lines spoken by those
   witnesses.
 - `tests/Hemopepsia.Tests/` — identity, manifest, race-identity, target-policy,

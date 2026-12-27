@@ -25,7 +25,7 @@ public sealed class SkeletonTests
         Assert.Equal(ModIdentity.Id, rootElement.GetProperty("id").GetString());
         Assert.Equal(ModIdentity.Version, rootElement.GetProperty("version").GetString());
         Assert.Equal(11, rootElement.GetProperty("apiVersion").GetInt32());
-        Assert.Equal(">=0.51.0 <0.52.0", rootElement.GetProperty("gameVersion").GetString());
+        Assert.Equal(">=0.53.0 <0.54.0", rootElement.GetProperty("gameVersion").GetString());
         Assert.Equal("Hemopepsia.Meitou.HemopepsiaMod", rootElement.GetProperty("entry").GetString());
     }
 }

@@ -7,11 +7,11 @@
 
 - Local Git checkout on `main`; `origin` is the public GitHub repository
   `jacquix/Hemopepsia`.
-- Code mod pinned to Meitou **0.51.0** (`Meitou.References` 0.51.0,
-  `gameVersion >=0.51.0 <0.52.0`, `apiVersion` 11).
+- Code mod pinned to Meitou **0.53.0** (`Meitou.References` 0.53.0,
+  `gameVersion >=0.53.0 <0.54.0`, `apiVersion` 11).
 - The shared per-user SDK is `[Meitou shared folder]\dotnet\dotnet.exe`;
-  the shared Meitou v0.51.0 docs snapshot (116 files) is at
-  `[Meitou shared folder]\docs\v0.51.0\`.
+  the shared Meitou v0.53.0 docs snapshot (116 files) is at
+  `[Meitou shared folder]\docs\v0.53.0\`.
 - `HemopepsiaMod` implements `IMod` and `IModDataPhase`. The production code
   implements all planning phases: organic vampire race clones, the shared
   start prompt with a creation-only clone allowlist, skin-tone locking, food
@@ -528,9 +528,9 @@ Added a directly downloadable, install-ready build to the repository:
   ready `Hemopepsia/` folder.
 - `scripts/package-release.ps1` builds the solution in Release, checks all
   five required files, and regenerates the version-named archive from the
-  manifest version. After the D24 feeding-rate rebuild the archive is 39,555
+  manifest version. After the D25 Meitou 0.53.0 rebuild the archive is 39,552
   bytes; its SHA-256 is
-  `cc518d9904ddf6150d02325406b14d3c2834e78f656d0ee209c70356360a44bf`.
+  `d63886da3cc14e1d93adb93696b0243d913ba550878fec54f7e5aeabb02e2262`.
 - Verification extracted the archive into a clean temporary folder and ran
   `meitou-tools mod-check` against that extracted `Hemopepsia` folder for 120
   ticks: PASS. This checks the actual archive payload rather than only the
@@ -619,10 +619,32 @@ Release **66/66 tests** and a clean extracted-archive headless `mod-check`.
 Rebuilt the release archive: 39,555 bytes, SHA-256
 `cc518d9904ddf6150d02325406b14d3c2834e78f656d0ee209c70356360a44bf`.
 
+## D25 — Adopt Meitou 0.53.0
+
+Updated the project and manifest to Meitou **0.53.0**:
+
+- `Meitou.References` is now 0.53.0 and `gameVersion` is
+  `>=0.53.0 <0.54.0`. The 0.53.0 manuals still report code-mod API 11, so
+  `apiVersion` remains 11.
+- Synced the 116-file v0.53.0 docs snapshot and updated current version pins,
+  examples and documentation references (historical status entries remain
+  records of their own checkpoints).
+- No C# source change was required: the project builds clean against the
+  0.53.0 references, all **66/66 tests** pass, the reflection target
+  `ContextMenuWindow.KidnapOffered` is still present, and `Initialize` plus its
+  Harmony patches run in the headless check.
+- `meitou-tools` 0.53.0 `mod-check` on `[savegame]` (`Opportunix`) for 120
+  ticks: PASS. Rebuilt the release archive: 39,552 bytes, SHA-256
+  `d63886da3cc14e1d93adb93696b0243d913ba550878fec54f7e5aeabb02e2262`.
+
+The headless smoke check proves loading and initialization, not every
+in-game behaviour path; the existing in-game verification note still applies.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | **D25 — Meitou 0.53.0.** Updated `Meitou.References` and manifest range to 0.53.x, synced docs, updated current version pins, verified clean build, tests, reflection target and 0.53.0 mod-check, and rebuilt the release archive. |
 | 2026-12-27 | **D24 — Slower feeding.** Halved both blood loss and normalized hunger gain: full-to-lethal is now 40 seconds (was 20); updated Core rules/tests and current design docs, rebuilt and verified the release archive. |
 | 2026-12-27 | **D23 — Witness wording.** Replaced the default `bloodsucker` line with `Keep that corpse muncher away from me.` in the built-in fallback, shipped phrase file, tests and docs; rebuilt the release archive. |
 | 2026-12-27 | **D22 — Red-eye LookTint.** Added per-vampire red `LookArea.Head` tints from a calibrated 19-texture eye-atlas table, registered through `AddLookExtras`; nine Core tests, clean builds, extracted-archive mod-check and offscreen red-eye captures on four clone races. Rebuilt the release archive. |
