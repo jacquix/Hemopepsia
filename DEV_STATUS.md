@@ -1,7 +1,7 @@
 # Hemopepsia — Developer Status
 
-> **Snapshot:** 2026-12-26
-> **Phase:** full implementation in code; build, unit and headless-load checks green; in-game verification pending.
+> **Snapshot:** 2026-12-27
+> **Phase:** full implementation in code; initial in-game feeding/Assault test passed; pickup-eligibility revision under verification.
 
 ## Current state
 
@@ -20,8 +20,10 @@
   Local verification commands are now `hemo-debug-race`, `hemo-debug-feed`
   and `hemo-debug-status`. The original probe transcripts remain under the
   git-ignored `artifacts/spikes/` folder.
-- No full in-game behavioural verification has been run yet. Build, unit tests
-  and a headless `meitou-tools mod-check` are the current evidence.
+- The user reported that initial in-game testing of the feeding mechanic and
+  the Assault trigger when feeding succeeded worked well. Their follow-up
+  requested pick-up-based Feed availability for down/asleep human NPCs
+  (excluding friendly and player-faction characters), implemented in D8.
 - `DESIGN.md` records the feasibility assessment and working design for
   `Hemo Wishlist.txt`; all product clarifications received in planning are
   recorded and no product questions remain open.
@@ -180,9 +182,10 @@ Replaced the Phase 0 probes with the production implementation:
 - **Food:** Harmony gates `FeedSystem.CanEat`, the direct `Eat` path and
   `EatsLimbs` for vampire races, so food gives them no hunger.
 - **Feed:** right-click `Feed` is a mod UI extension backed by a command and
-  an owned task. It walks with the movement handler, applies the same Kidnap
-  availability/chance rules (including the failed-kidnap reaction and sleeper
-  wake path), uses computed vanilla blood capacity for the 20-second
+  an owned task. It walks with the movement handler, applies the Kidnap
+  chance/failed reaction where the offer needs it (availability was later
+  widened by D8 to ordinary Pick Up targets), uses computed vanilla blood
+  capacity for the 20-second
   full-to-lethal drain, adds the equal normalized hunger gain, continues at a
   full bar, stops at Stop/End or the lethal blood boundary, and keeps feeding
   state tied to task lifetime.
@@ -199,10 +202,37 @@ pass, and headless `meitou-tools mod-check` on Opportunix for 120 ticks passes.
 Per the agreed sequencing, this round leaves full in-game verification and
 bugfixing for the next pass.
 
+## D8 — Pick-up-based Feed availability
+
+The user's initial in-game test confirmed that feeding and the Assault trigger
+work. The requested change makes Feed follow the ordinary Pick Up availability
+for living human NPCs instead of requiring the Kidnap branch:
+
+- A living organic NPC is feedable when down or asleep, not carried or
+  imprisoned, and neither friendly to nor in the player's faction. Friendly and
+  player-faction characters are excluded even though the game lets the player
+  pick them up freely.
+- When the game would offer Kidnap for that target, the kidnapping chance and
+  failed-kidnap route still apply. When the game offers a plain Pick Up with no
+  assassination skill roll, feeding succeeds unconditionally.
+- Dead organic targets and K.O./dead animals keep their existing unconditional
+  rules.
+
+Updated the pure policy and tests, the snapshot UI eligibility (using the
+canonical `KidnapOffered` gate only to decide whether a roll is needed), and
+the live task validation (down/sleep, carried, prisoner, same-faction and
+World.RegardsFriendly checks). The command now carries whether that Feed row
+needs the Kidnap roll into the task.
+
+Verification: build clean (0 warnings, 0 errors), **17/17 tests** pass,
+headless `meitou-tools mod-check` on Opportunix for 120 ticks passes, and the
+installed build is refreshed for the next in-game check.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | **D8 — Pick-up-based Feed availability.** Expanded living NPC Feed rows to down/asleep pick-up candidates outside the player's faction and non-friendly targets, rolling only where Kidnap is offered; plain Pick Up feeds with no roll. Updated policy, UI, live validation and tests. |
 | 2026-12-26 | **D7 — Full implementation in code.** Added full race cloning/visibility and creation flow, skin-tone lock, food lockout, Feed task/menu/chance/blood-hunger/death/crime logic, pure rules and tests; removed spike probes. Build, 15/15 tests and headless mod-check green; in-game verification pending. |
 | 2026-12-26 | **D6 — Phase 0 de-risking spikes.** Added one cloned race with editor/save-load evidence, a task-based blood-drain/death/Stop probe, and the shared title Yes/No prompt with both-mode creation observation; added pure feeding maths plus tests and raised the manifest to API 11. Temporary spike scaffolding, not the finished feature set. |
 | 2026-12-26 | **D5 — Clone visibility and continued feeding clarifications.** `DESIGN.md` now restricts vampire clones to explicit vampire creation and allows feeding to continue at a full hunger bar with no further vampire effect and unchanged target blood loss. Closed the remaining planning questions. Documentation only. |

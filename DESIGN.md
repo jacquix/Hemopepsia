@@ -1,8 +1,7 @@
 # Hemopepsia — Design and Feasibility Notes
 
-> **Status:** phases 1–6 implemented in code on 2026-12-26. Build, unit tests
-> and a headless load check are green; in-game verification and bugfixing are
-> pending.
+> **Status:** phases 1–6 implemented in code. Initial in-game feeding/Assault
+> testing passed; bugfixing continues from 2026-12-27 feedback.
 > **Requirements:** `Hemo Wishlist.txt`.
 > **Basis:** the pinned Meitou v0.51.0 documentation and inspection of the
 > installed v0.51.0 runtime assemblies. This is static investigation, not an
@@ -23,9 +22,9 @@ wrong shape.
 
 Phases 1–6 below are implemented in code. The production classes replace the
 Phase 0 probe names. The verified state at this point is: clean build,
-**15/15 unit tests**, and a headless `meitou-tools mod-check` on Opportunix for
-120 ticks. No behavioral in-game verification of the full implementation has
-been run yet; that is the next pass.
+**17/17 unit tests**, and a headless `meitou-tools mod-check` on Opportunix for
+120 ticks. The user's initial in-game test confirmed feeding and the Assault
+trigger work. The remaining work is the in-game verification/bugfixing pass.
 
 | Area | Feasibility | Main cost or risk |
 | --- | --- | --- |
@@ -57,10 +56,13 @@ product clarifications received so far.
   scenario selection, serving both UI modes. The checkbox inside the scenario
   window remains an acceptable fallback if the prompt route is not cheaper in
   practice.
-- Feed success is resolved by the target class: living organic NPCs use the
-  Kidnap gate and chance, while dead organic NPCs and incapacitated animals
-  succeed unconditionally. Blood depletion means reaching the vanilla lethal
-  threshold, below zero.
+- Feed availability follows the ordinary Pick Up action. A living organic NPC
+  must be down or asleep, un-carried and not imprisoned, and must be neither
+  friendly to nor in the player's faction. If the game would offer Kidnap for
+  that target, its chance and failed-kidnap route apply; if it would offer a
+  plain Pick Up with no assassination roll, feeding succeeds unconditionally.
+  Dead organic NPCs and incapacitated animals succeed unconditionally. Blood
+  depletion means reaching the vanilla lethal threshold, below zero.
 - Vampire clones are offered only for explicit vampire creation, never for
   ordinary creation, surgeons, recruits or other race pickers.
 - Feeding continues when the vampire's hunger bar is already full. The bar
@@ -184,10 +186,14 @@ agree with the game's existing Kidnap and medical paths.
 
 - Only an organic target has a blood pool; skeletons and other non-organic
   life are excluded from both Feed targets and vampire clones.
-- A living organic NPC: offer Feed only when the living-target eligibility and
-  success chance are those of the available Kidnap action. Use the game's
-  displayed kidnapping chance rather than rebuilding a different formula from
-  raw skills. A failed attempt follows the **"failed kidnapping" route**.
+- A living organic NPC: offer Feed when the target is a valid ordinary Pick Up
+  target (down or asleep, not carried or imprisoned) and is neither friendly
+  to nor in the player's faction. Friendly and player-faction characters are
+  excluded even though the game lets the player pick them up freely. If the
+  game would offer Kidnap for that target, use its kidnapping chance rather
+  than rebuilding a formula from raw skills; a failed attempt follows the
+  **"failed kidnapping" route**. If the game would offer only a plain Pick Up
+  with no assassination skill roll, feeding succeeds unconditionally.
 - A dead organic NPC: no Kidnap check. Feed is always successful.
 - An animal: Feed is offered only when the animal is incapacitated (K.O.) or
   dead, and is always successful without a chance roll or Kidnap check. Use
@@ -195,7 +201,7 @@ agree with the game's existing Kidnap and medical paths.
   posture.
 - Every case still requires the target's blood pool not to be depleted.
   Rechecking whether Kidnap is offered after feeding starts is not needed; the
-  Kidnap gate applies to offering and starting the action.
+  Pick Up/Kidnap distinction applies to offering and starting the action.
 
 **Starting, moving and stopping**
 
@@ -383,9 +389,16 @@ determinism, live play, both UI modes and the confirmed product details below.
 2. **Feeding at a full hunger bar:** allow feeding to continue. A full vampire
    can still drain a target; the hunger bar stays at 100% with no additional
    vampire effect, and the target's normal blood-loss logic applies unchanged.
+3. **Pick Up eligibility (2026-12-27):** any non-friendly, non-player-faction
+   living NPC that can be picked up while down or asleep can be fed from.
+   Kidnap-offered targets keep the assassination roll and failed-kidnap route;
+   plain Pick Up targets need no roll. Dead organic targets keep their existing
+   unconditional availability, and friendly/player-faction characters are
+   excluded.
 
 The revised wishlist and these clarifications settle the earlier questions
 about UI scope, clone visibility, feed rate, unit conversion, depletion,
 full-hunger continuation, animal/dead handling, failed attempts and the
-criminal route. No product questions remain open from planning; the remaining
-work is technical validation and implementation.
+criminal route. The later pickup-eligibility clarification above is also
+settled. No product questions remain open; the remaining work is in-game
+verification and bugfixing.

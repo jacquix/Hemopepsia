@@ -21,7 +21,7 @@ internal static class HemopepsiaCommands
             return "usage: hemo-debug-feed <c:slot.generation>";
         }
 
-        context.Enqueue(new StartFeedCommand(context.Selected[0], target) { Tick = context.Tick });
+        context.Enqueue(new StartFeedCommand(context.Selected[0], target, NeedsKidnapRoll: true) { Tick = context.Tick });
         return FormattableString.Invariant(
             $"hemo-debug-feed: queued actor={context.Selected[0]};target={target}");
     }

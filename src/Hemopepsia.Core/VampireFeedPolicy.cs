@@ -9,10 +9,10 @@ public static class VampireFeedPolicy
         bool animal,
         bool unconscious,
         bool bloodRemaining,
-        bool kidnapAvailable,
-        bool playerTarget)
+        bool canPickUp,
+        bool friendlyOrPlayer)
     {
-        if (!organic || playerTarget || !bloodRemaining)
+        if (!organic || friendlyOrPlayer || !bloodRemaining)
         {
             return false;
         }
@@ -22,9 +22,13 @@ public static class VampireFeedPolicy
             return isDead || unconscious;
         }
 
-        return isDead || kidnapAvailable;
+        return isDead || canPickUp;
     }
 
-    /// <summary>Dead organic NPCs and animals always succeed; living NPCs use the Kidnap roll.</summary>
-    public static bool NeedsKidnapRoll(bool isDead, bool animal) => !isDead && !animal;
+    /// <summary>
+    /// Dead organic NPCs and animals always succeed. A living NPC uses the
+    /// Kidnap roll only when the game would offer Kidnap; a plain Pick Up is free.
+    /// </summary>
+    public static bool NeedsKidnapRoll(bool isDead, bool animal, bool kidnapOffered) =>
+        !isDead && !animal && kidnapOffered;
 }

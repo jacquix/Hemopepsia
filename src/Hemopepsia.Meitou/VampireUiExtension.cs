@@ -1,5 +1,5 @@
-using Hemopepsia.Core;
 using System.Reflection;
+using Hemopepsia.Core;
 using HarmonyLib;
 using Meitou.Game.Ui;
 using Meitou.Simulation;
@@ -42,7 +42,7 @@ internal static class VampireUiCache
     }
 }
 
-internal sealed record StartFeedCommand(CharacterId Actor, CharacterId Target) : SimCommand;
+internal sealed record StartFeedCommand(CharacterId Actor, CharacterId Target, bool NeedsKidnapRoll) : SimCommand;
 
 /// <summary>Offers the right-click Feed row only for a valid selection and target.</summary>
 internal sealed class VampireUiExtension : IUiExtension
@@ -65,7 +65,7 @@ internal sealed class VampireUiExtension : IUiExtension
         CharacterSnapshot target = context.Target;
         if (target is null
             || target.Id.Equals(actor.Id)
-            || !CanFeed(actor, target))
+            || !CanFeed(actor, target, out bool needsKidnapRoll))
         {
             return [];
         }
@@ -76,7 +76,7 @@ internal sealed class VampireUiExtension : IUiExtension
         return
         [
             new UiMenuVerb("Feed", () => context.Enqueue(
-                new StartFeedCommand(actorId, targetId) { Tick = tick })),
+                new StartFeedCommand(actorId, targetId, needsKidnapRoll) { Tick = tick })),
         ];
     }
 
@@ -101,8 +101,12 @@ internal sealed class VampireUiExtension : IUiExtension
         return actor is not null;
     }
 
-    private static bool CanFeed(CharacterSnapshot actor, CharacterSnapshot target)
+    private static bool CanFeed(
+        CharacterSnapshot actor,
+        CharacterSnapshot target,
+        out bool needsKidnapRoll)
     {
+        needsKidnapRoll = false;
         if (!actor.IsPlayer
             || actor.Down
             || actor.Body is { Dead: true } or { Unconscious: true }
@@ -124,20 +128,31 @@ internal sealed class VampireUiExtension : IUiExtension
         bool dead = target.Body is { Dead: true };
         bool animal = target.Animal;
         bool unconscious = target.Body is { Unconscious: true };
-        bool kidnapAvailable = !dead
-            && !animal
-            && (target.Down || target.Asleep)
+        bool canPickUp = (target.Down || target.Asleep)
             && target.CarriedBy.IsNone
-            && !target.Prison.HasValue
-            && VampireUiCache.CanKidnap(actor, target);
-        return VampireFeedPolicy.IsEligibleTarget(
+            && !target.Prison.HasValue;
+        bool friendlyOrPlayer = target.IsPlayer
+            || target.Faction == actor.Faction
+            || target.RegardsLeadFriendly;
+        if (!VampireFeedPolicy.IsEligibleTarget(
             organic: true,
             isDead: dead,
             animal: animal,
             unconscious: unconscious,
             bloodRemaining: true,
-            kidnapAvailable: kidnapAvailable,
-            playerTarget: false);
+            canPickUp: canPickUp,
+            friendlyOrPlayer: friendlyOrPlayer))
+        {
+            return false;
+        }
+
+        bool kidnapOffered = !dead
+            && !animal
+            && canPickUp
+            && !friendlyOrPlayer
+            && VampireUiCache.CanKidnap(actor, target);
+        needsKidnapRoll = VampireFeedPolicy.NeedsKidnapRoll(dead, animal, kidnapOffered);
+        return true;
     }
 
     private static bool IsVampire(CharacterSnapshot character)

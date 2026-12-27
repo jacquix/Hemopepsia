@@ -6,19 +6,21 @@ namespace Hemopepsia.Tests;
 public sealed class VampireFeedPolicyTests
 {
     [Theory]
-    [InlineData(true, true)]
     [InlineData(false, false)]
-    public void LivingOrganicNpcUsesTheKidnapGate(bool kidnapAvailable, bool expected)
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void LivingOrganicNpcOnlyNeedsToBePickUpAvailable(bool canPickUp, bool kidnapOffered)
     {
-        Assert.Equal(expected, Eligible(isDead: false, animal: false, kidnapAvailable: kidnapAvailable));
-        Assert.True(VampireFeedPolicy.NeedsKidnapRoll(isDead: false, animal: false));
+        Assert.Equal(canPickUp, Eligible(isDead: false, animal: false, canPickUp: canPickUp));
+        Assert.Equal(kidnapOffered, VampireFeedPolicy.NeedsKidnapRoll(isDead: false, animal: false, kidnapOffered: kidnapOffered));
     }
 
     [Fact]
-    public void DeadOrganicNpcAlwaysSucceedsWithoutKidnap()
+    public void DeadOrganicNpcAlwaysSucceedsWithoutPickupOrKidnap()
     {
-        Assert.True(Eligible(isDead: true, animal: false, kidnapAvailable: false));
-        Assert.False(VampireFeedPolicy.NeedsKidnapRoll(isDead: true, animal: false));
+        Assert.True(Eligible(isDead: true, animal: false, canPickUp: false));
+        Assert.False(VampireFeedPolicy.NeedsKidnapRoll(isDead: true, animal: false, kidnapOffered: true));
     }
 
     [Theory]
@@ -28,16 +30,17 @@ public sealed class VampireFeedPolicyTests
     [InlineData(true, true, true)]
     public void AnimalsNeedIncapacitationOrDeathAndNeverRoll(bool unconscious, bool dead, bool expected)
     {
-        Assert.Equal(expected, Eligible(isDead: dead, animal: true, unconscious: unconscious, kidnapAvailable: false));
-        Assert.False(VampireFeedPolicy.NeedsKidnapRoll(isDead: dead, animal: true));
+        Assert.Equal(expected, Eligible(isDead: dead, animal: true, unconscious: unconscious, canPickUp: false));
+        Assert.False(VampireFeedPolicy.NeedsKidnapRoll(isDead: dead, animal: true, kidnapOffered: true));
     }
 
     [Fact]
-    public void OrganicsWithBloodOnlyAndNotPlayerTargets()
+    public void OrganicsWithBloodOnlyAndNotFriendlyOrPlayerTargets()
     {
-        Assert.False(Eligible(isDead: false, organic: false, kidnapAvailable: true));
+        Assert.False(Eligible(isDead: false, organic: false, canPickUp: true));
         Assert.False(Eligible(isDead: true, organic: false));
-        Assert.False(Eligible(isDead: true, organic: true, playerTarget: true));
+        Assert.False(Eligible(isDead: true, organic: true, friendlyOrPlayer: true));
+        Assert.False(Eligible(isDead: false, organic: true, canPickUp: true, friendlyOrPlayer: true));
         Assert.False(Eligible(isDead: true, organic: true, bloodRemaining: false));
     }
 
@@ -47,8 +50,8 @@ public sealed class VampireFeedPolicyTests
         bool animal = false,
         bool unconscious = false,
         bool bloodRemaining = true,
-        bool kidnapAvailable = false,
-        bool playerTarget = false)
+        bool canPickUp = false,
+        bool friendlyOrPlayer = false)
     {
         return VampireFeedPolicy.IsEligibleTarget(
             organic,
@@ -56,7 +59,7 @@ public sealed class VampireFeedPolicyTests
             animal,
             unconscious,
             bloodRemaining,
-            kidnapAvailable,
-            playerTarget);
+            canPickUp,
+            friendlyOrPlayer);
     }
 }

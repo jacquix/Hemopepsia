@@ -3,7 +3,8 @@
 Hemopepsia is an independent **Meitou code mod** for Kenshi, targeting Meitou
 **0.51.0** and code-mod API 11. The implementation described in `DESIGN.md` is
 in place in code; build, unit tests and a headless load check are green.
-In-game verification and bugfixing are the next pass.
+Initial in-game feeding and Assault testing passed; continued in-game
+verification and bugfixing are in progress.
 
 ## Requirements
 
@@ -44,8 +45,9 @@ copies that package to the default Meitou mod folder,
 - `src/Hemopepsia.Meitou/VampireFoodLockout.cs` — blocks the food paths for
   vampire races.
 - `src/Hemopepsia.Meitou/VampireFeedSystem.cs` — Feed task walk/approach,
-  Kidnap-matched chance, failed-kidnap reaction, blood-to-hunger transfer,
-  depletion, native Stop cleanup and standard Assault reporting.
+  pickup-eligibility matching, Kidnap chance/failed reaction where applicable,
+  blood-to-hunger transfer, depletion, native Stop cleanup and standard Assault
+  reporting.
 - `src/Hemopepsia.Meitou/VampireUiExtension.cs` — right-click Feed row and the
   cached snapshot/menu data used by its eligibility check.
 - `src/Hemopepsia.Meitou/HemopepsiaCommands.cs` — local verification commands

@@ -42,6 +42,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         public long StartTick { get; set; }
         public long NextCrimeTick { get; set; }
         public long NextApproachTick { get; set; }
+        public bool NeedsKidnapRoll { get; set; }
         public string StopReason { get; set; } = "";
     }
 
@@ -186,7 +187,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             return;
         }
 
-        if (!IsEligibleTarget(world, actorSlot, targetSlot, target, targetMedical, out _, out _))
+        if (!IsEligibleTarget(world, actorSlot, targetSlot, target, targetMedical, out _))
         {
             _lastEvent = "start-rejected:target-eligibility";
             return;
@@ -199,6 +200,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         {
             Target = command.Target,
             Point = targetPoint,
+            Detail = command.NeedsKidnapRoll,
         };
         StartResult result = TaskStart.Start(world, actorSlot, request);
         if (result != StartResult.Started)
@@ -213,6 +215,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         var feed = new ActiveFeed(actor, request.Target)
         {
             StartTick = world.Tick,
+            NeedsKidnapRoll = request.Detail is true,
         };
         _active[actorSlot] = feed;
         _started++;
@@ -302,7 +305,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     {
         MedicalState? targetMedical = target.Medical;
         if (targetMedical is null
-            || !IsEligibleTarget(world, actorSlot, targetSlot, target, targetMedical, out float capacity, out float chance))
+            || !IsEligibleTarget(world, actorSlot, targetSlot, target, targetMedical, out float capacity))
         {
             Finish(world, actorSlot, "target-no-longer-eligible");
             return;
@@ -310,8 +313,15 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
 
         bool dead = targetMedical.Dead;
         bool animal = target.Animal is not null;
-        if (VampireFeedPolicy.NeedsKidnapRoll(dead, animal))
+        if (VampireFeedPolicy.NeedsKidnapRoll(dead, animal, feed.NeedsKidnapRoll))
         {
+            float chance = CarrySystem.KidnapChance(world, actorSlot, targetSlot);
+            if (chance < 0f)
+            {
+                Finish(world, actorSlot, "target-no-longer-eligible");
+                return;
+            }
+
             CharacterId actorId = world.Characters.IdOf(actorSlot);
             ulong roll = Rng.Hash(world.Seed, Rng.Key(actorId), _purpose, (ulong)world.Tick);
             _lastChance = chance;
@@ -411,25 +421,23 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         int targetSlot,
         CharacterCold target,
         MedicalState medical,
-        out float capacity,
-        out float chance)
+        out float capacity)
     {
         capacity = BloodCapacity(target, medical);
-        chance = -1f;
         bool organic = target.Race is not null && !target.Race.IsRobot;
         bool dead = medical.Dead;
         bool animal = target.Animal is not null;
         bool unconscious = medical.Unconscious;
         bool bloodRemaining = VampireFeedingRules.HasBloodRemaining(medical.Blood, capacity);
-        bool kidnapAvailable = false;
-        if (organic && !dead && !animal)
-        {
-            chance = CarrySystem.KidnapChance(world, actorSlot, targetSlot);
-            kidnapAvailable = chance >= 0f
-                && (CharacterFacts.Down(target) || CarrySystem.Asleep(world.Characters, targetSlot))
-                && target.CarriedBy.IsNone
-                && !target.IsImprisoned;
-        }
+        CharacterId actorId = world.Characters.IdOf(actorSlot);
+        CharacterId targetId = world.Characters.IdOf(targetSlot);
+        CharacterCold? actor = world.Characters.Cold(actorSlot);
+        bool friendlyOrPlayer = target.IsPlayer
+            || (actor is not null && target.Faction == actor.Faction)
+            || world.RegardsFriendly(targetId, actorId);
+        bool canPickUp = (CharacterFacts.Down(target) || CarrySystem.Asleep(world.Characters, targetSlot))
+            && target.CarriedBy.IsNone
+            && !target.IsImprisoned;
 
         return VampireFeedPolicy.IsEligibleTarget(
             organic,
@@ -437,8 +445,8 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             animal,
             unconscious,
             bloodRemaining,
-            kidnapAvailable,
-            target.IsPlayer);
+            canPickUp,
+            friendlyOrPlayer);
     }
 
     private static float BloodCapacity(CharacterCold target, MedicalState medical)
