@@ -1,7 +1,8 @@
 # Hemopepsia — Design and Feasibility Notes
 
 > **Status:** phases 1–6 and the 2026-12-27 sun-exposure, creation-note,
-> Vampirism-skill and feeding-animation features are implemented in code.
+> Vampirism-skill, feeding-animation and red-eye features are implemented in
+> code.
 > Initial in-game feeding/Assault testing passed; bugfixing continues.
 > **Requirements:** `Hemo Wishlist.txt`.
 > **Basis:** the pinned Meitou v0.51.0 documentation and inspection of the
@@ -21,10 +22,10 @@ wrong shape.
 
 ## Implementation status
 
-Phases 1–6 and the sun-exposure, creation-note, Vampirism-skill and
-feeding-animation features below are implemented in code. The production
+Phases 1–6 and the sun-exposure, creation-note, Vampirism-skill,
+feeding-animation and red-eye features below are implemented in code. The production
 classes replace the Phase 0 probe names. The verified state at this point is:
-clean build, **57/57 unit tests**, and a headless `meitou-tools mod-check` on
+clean build, **66/66 unit tests**, and a headless `meitou-tools mod-check` on
 `[savegame]` for 120 ticks. The user's initial in-game test confirmed feeding and
 the Assault trigger work. The remaining work is the in-game verification and
 bugfixing pass.
@@ -38,6 +39,7 @@ bugfixing pass.
 | Constant blood drain to vanilla death | Feasible with a spike | The wishlist now supplies the rate (full to lethal in about 20 s); medical, KO and death integration is the hard part. |
 | Criminal and witnessed behaviour | Feasible | Reuse the standard Assault and witness paths for living and dead targets; reactions still need integration. |
 | Daytime sun exposure for vampire players | Feasible | Register a derived status effect and tick the vanilla acid-rain part damage against weather protection. |
+| Red eyes for cloned vampire races | Feasible, implemented | Use Meitou `LookTint` head-area circles; each head texture needs its own eye-atlas calibration. |
 
 ## Provisional operating model
 
@@ -439,6 +441,35 @@ floating progress bar was not added.
 - `ModClip` affects the displayed pose only; it does not move the simulated
   character, change reach, or add save data. The actor's target stays at the
   normal feeding position, so the visual fit is left for in-game adjustment.
+
+## Red eyes for vampire clones (added 2026-12-27)
+
+The user asked for every vampire to have red eyes. RACE and HEAD records have
+no eye-colour field: the eyes are painted in the head diffuse texture. Replacing
+those textures directly would recolour every character sharing a base head, so
+the implementation uses Meitou's per-character look extras instead.
+
+- `VampireEyeTintRules` stores one normalized eye-atlas circle per shipped
+  vampire-clone head texture (19 entries: human male/female variants, Shek
+  male/female variants, and the three Hive heads). Positions differ by head:
+  human and Shek circles cover the iris; Hive circles cover the dark eye island.
+- `VampireEyeTintLook.Extras` is registered with `ModContext.AddLookExtras` in
+  `HemopepsiaMod.Initialize`. It only answers for cloned vampire race IDs and
+  resolves the head texture from `LookExtrasContext.Head`; unknown heads get no
+  tint. It returns one pure-red `LookTint` with `LookArea.Head`, `Strength` 1,
+  `Softness` 0.2 and `MaxLightness` 1.
+- The tint is built into each character look (game world, editor previews and
+  loaded saves), changes no save data and costs nothing per frame. It shares
+  Meitou's four-tint-per-look budget with other mods.
+- `LookTint` recolours while preserving brightness. The Hivers' black eye atlas
+  therefore becomes dark red rather than bright red; a brighter/emissive eye
+  would need a character-surface shader hook or replacement textures.
+
+Verification so far: clean build, **66/66 tests**, extracted-archive headless
+mod-check PASS. An offscreen game session spawned temporary clone-race
+characters and visibly confirmed red eyes on Greenlander, Scorchlander, Hive
+Worker Drone and Hive Soldier Drone Vampires. Shek and Hive Prince have table
+entries but did not get a clean front-facing screenshot in that smoke session.
 
 ## Potential future additions (not implemented)
 

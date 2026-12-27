@@ -528,8 +528,9 @@ Added a directly downloadable, install-ready build to the repository:
   ready `Hemopepsia/` folder.
 - `scripts/package-release.ps1` builds the solution in Release, checks all
   five required files, and regenerates the version-named archive from the
-  manifest version. Current archive size is 37,590 bytes; its SHA-256 at build
-  time was `7fec246ecb6ded3ea71406c1549b427fd7a41233c6dae7f1d2a5719db789e225`.
+  manifest version. After the D22 red-eye rebuild the archive is 39,541 bytes;
+  its SHA-256 is
+  `785c18555d3afa2726afe8c8bd45c44232df37c4005796722145fb66bc05648c`.
 - Verification extracted the archive into a clean temporary folder and ran
   `meitou-tools mod-check` against that extracted `Hemopepsia` folder for 120
   ticks: PASS. This checks the actual archive payload rather than only the
@@ -563,10 +564,41 @@ user-profile tool paths from README, AGENTS, SETUP and this status file.
   use `[savegame]` too.
 - Corrected SETUP's stale manifest `apiVersion` from 3 to 11.
 
+## D22 — Red eyes for vampire clones via LookTint
+
+Implemented the `LookTint` route after the feasibility pass:
+
+- New Core `VampireEyeTintRules` stores calibrated normalized iris/eye circles
+  for all 19 head textures used by the current six cloned races and resolves
+  them by texture basename (either slash direction, case-insensitive) only for
+  `hemopepsia.vampire.` race IDs.
+- New adapter `VampireEyeTintLook.Extras` is registered with
+  `ModContext.AddLookExtras` in `HemopepsiaMod.Initialize`. It returns one
+  pure-red `LookTint(LookArea.Head, ...)` per look with `Strength` 1,
+  `Softness` 0.2 and `MaxLightness` 1. Unknown or changed head textures get no
+  tint. This is per-character look data, with no save schema or texture assets.
+- Human and Shek circles target the iris; Hive circles cover the dark eye
+  island. `LookTint` preserves brightness, so Hive eyes read as dark red.
+- Added nine Core lookup tests (per-atlas calibration values, all 19 texture
+  filenames with case/separator normalization, and non-vampire/unknown
+  fallback).
+
+Verification: clean Debug and Release builds, **66/66 tests** pass in both,
+headless `mod-check` passes on the packaged folder, and a fresh extraction of
+the rebuilt archive also passes. An offscreen test session loaded `[savegame]`
+and spawned temporary Greenlander, Shek, Hive Worker Drone, Hive Soldier
+Drone, Hive Prince and Scorchlander Vampire characters. Red eyes were visible
+on Greenlander, Scorchlander, Hive Worker Drone and Hive Soldier Drone; Shek
+and Hive Prince had no clean front view in the capture session and remain for
+the user's in-game check. The rebuilt `release/Hemopepsia-0.1.0.zip` is 39,541
+bytes, SHA-256
+`785c18555d3afa2726afe8c8bd45c44232df37c4005796722145fb66bc05648c`.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | **D22 — Red-eye LookTint.** Added per-vampire red `LookArea.Head` tints from a calibrated 19-texture eye-atlas table, registered through `AddLookExtras`; nine Core tests, clean builds, extracted-archive mod-check and offscreen red-eye captures on four clone races. Rebuilt the release archive. |
 | 2026-12-27 | **D21 — Documentation path cleanup.** Replaced all remaining absolute machine paths and user-profile tool paths across Markdown docs with repository-relative commands and named placeholders; normalized remaining savegame examples and corrected SETUP's API version. |
 | 2026-12-27 | **D20 — README placeholder cleanup.** Replaced the personal savegame name with `[savegame]` and the hardcoded Kenshi root with `[Kenshi installation folder]` in README examples and instructions. |
 | 2026-12-27 | **D19 — Installable release archive.** Added `release/Hemopepsia-0.1.0.zip` with the five required mod files, a forward-slash portable archive layout, a reproducibly rebuilding `scripts/package-release.ps1`, and clean-extraction mod-check PASS. |

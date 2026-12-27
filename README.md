@@ -69,6 +69,10 @@ pwsh ./scripts/package-release.ps1
   sun-exposure and vampirism rules, with unit tests.
 - `src/Hemopepsia.Meitou/VampireRaceCatalog.cs` — creates an organic playable
   clone for each available race in the late data pass.
+- `src/Hemopepsia.Meitou/VampireEyeTintLook.cs` and
+  `src/Hemopepsia.Core/VampireEyeTintRules.cs` — per-character red-eye
+  `LookTint` extras for cloned vampire races, using a calibrated eye-atlas
+  circle for each shipped head texture.
 - `src/Hemopepsia.Meitou/VampireCreation.cs` — shared Yes/No vampire-start
   prompt, creation state and the clone-only creation filter.
 - `src/Hemopepsia.Meitou/VampireSkinToneLock.cs` — clamps vampire looks to the

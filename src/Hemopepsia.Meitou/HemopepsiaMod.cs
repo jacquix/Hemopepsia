@@ -25,6 +25,7 @@ public sealed class HemopepsiaMod : IMod, IModDataPhase
         SunExposureSystem.Register(context);
         VampirismSystem.Register(context);
         VampireWitnessRemarks.Initialize(context);
+        context.AddLookExtras(VampireEyeTintLook.Extras);
         context.AddJobType(VampireFeedSystem.Row, "Feed");
         context.AddSystem(
             ModIdentity.Id,
