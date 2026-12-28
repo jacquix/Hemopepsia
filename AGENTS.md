@@ -91,3 +91,6 @@ Meitou launcher / `mods.cfg` like any other mod.
 - Keep tests deterministic (no network, wall-clock or shared mutable state).
 - Update `DEV_STATUS.md` for every change; bump `DATA_SCHEMA.md` only when a
   persisted shape is introduced.
+- Version every change: even a small edit or tweak bumps the patch version in
+  both `ModIdentity.Version` and `mod/Hemopepsia/meitou.json`, and the release
+  archive is rebuilt under that new version.

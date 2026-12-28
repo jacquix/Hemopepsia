@@ -5,5 +5,5 @@ public static class ModIdentity
 {
     public const string Id = "hemopepsia";
     public const string Name = "Hemopepsia";
-    public const string Version = "0.1.0";
+    public const string Version = "0.1.1";
 }

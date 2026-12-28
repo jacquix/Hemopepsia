@@ -46,7 +46,7 @@ there.
 
 ## Installable archive
 
-[`release/Hemopepsia-0.1.0.zip`](release/Hemopepsia-0.1.0.zip) is a ready-to-install
+[`release/Hemopepsia-0.1.1.zip`](release/Hemopepsia-0.1.1.zip) is a ready-to-install
 package. Extract it into `[Kenshi installation folder]\mods` (or the Meitou
 mods root chosen for the install), then enable **Hemopepsia** in the launcher.
 The archive contains one top-level `Hemopepsia/` folder with:
@@ -79,11 +79,11 @@ pwsh ./scripts/package-release.ps1
   brightest available skin-tone colour in drafts and final validation.
 - `src/Hemopepsia.Meitou/VampireFoodLockout.cs` — blocks the food paths for
   vampire races.
-- `src/Hemopepsia.Meitou/VampireFeedSystem.cs` — Feed task walk/approach,
-  pickup-eligibility matching, Kidnap chance/failed reaction where applicable,
-  blood-to-hunger transfer, depletion, the feeding `medic` placeholder
-  animation, native Stop cleanup, standard Assault reporting and lethal-drain
-  kill credit.
+- `src/Hemopepsia.Meitou/VampireFeedSystem.cs` — Feed task walk/approach
+  (4.0-unit start radius), pickup-eligibility matching, Kidnap chance/failed
+  reaction where applicable, blood-to-hunger transfer, depletion, the feeding
+  `medic` placeholder animation, native Stop cleanup, standard Assault
+  reporting and lethal-drain kill credit.
 - `src/Hemopepsia.Meitou/VampireFeedKillCreditPatch.cs` — death-report prefix
   that attributes a feeding kill to its player feeder before the game's native
   death observers run.
@@ -105,7 +105,8 @@ pwsh ./scripts/package-release.ps1
   `src/Hemopepsia.Meitou/VampirismProfilePatch.cs` — the Vampirism skill,
   dynamic hunger-tiered attribute/skill modifiers, always-present status
   effect, per-feeder unique-victim XP ledger, non-vampire UI hiding, and
-  freshly calculated per-profile bonus values in both stats windows.
+  freshly calculated per-profile bonus values in both stats windows; also the
+  x10 native healing-rate bonus while Hunger is full.
 - `src/Hemopepsia.Meitou/HemopepsiaCommands.cs` — local verification commands
   `hemo-debug-race`, `hemo-debug-feed` and `hemo-debug-status`.
 - `mod/Hemopepsia/meitou.json` — manifest (id `hemopepsia`, entry

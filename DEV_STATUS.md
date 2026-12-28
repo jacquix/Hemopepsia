@@ -1,6 +1,6 @@
 # Hemopepsia — Developer Status
 
-> **Snapshot:** 2026-12-27
+> **Snapshot:** 2026-12-28
 > **Phase:** full implementation plus daytime sun exposure, the creation note, Vampirism and the feeding animation in code; build, tests and headless load check green; in-game verification pending.
 
 ## Current state
@@ -9,6 +9,8 @@
   `jacquix/Hemopepsia`.
 - Code mod pinned to Meitou **0.56.0** (`Meitou.References` 0.56.0,
   `gameVersion >=0.56.0 <0.57.0`, `apiVersion` 11).
+- Current mod release version: **0.1.1** (D30; see
+  `release/Hemopepsia-0.1.1.zip`).
 - The shared per-user SDK is `[Meitou shared folder]\dotnet\dotnet.exe`;
   the shared Meitou v0.56.0 docs snapshot (118 files) is at
   `[Meitou shared folder]\docs\v0.56.0\`.
@@ -123,7 +125,8 @@ offered only for explicit vampire creation and must be excluded from ordinary
 creation, surgeon, recruit and every other race picker. Feeding continues when
 the vampire's hunger bar is already full: the bar remains capped at 100% with
 no further vampire effect, while the target's normal blood-loss drain and
-rules continue unchanged.
+rules continue unchanged. (D30 later replaces the "no further vampire effect"
+part with a x10 healing-rate benefit while the hunger bar is full.)
 
 Updated `DESIGN.md` throughout: the summary, provisional model, race-clone and
 feeding findings, verification coverage, implementation phases and the final
@@ -520,7 +523,7 @@ staged. No history rewrite or secret removal was necessary. Added the
 
 Added a directly downloadable, install-ready build to the repository:
 
-- `release/Hemopepsia-0.1.0.zip` contains one top-level `Hemopepsia/` folder
+- `release/Hemopepsia-0.1.1.zip` contains one top-level `Hemopepsia/` folder
   with the manifest, `.mod` stub, Release `Hemopepsia.Meitou.dll` and
   `Hemopepsia.Core.dll`, and `witness_phrases.txt` (five entries).
 - Archive entries use portable forward-slash names. Extracting into a Meitou
@@ -528,9 +531,9 @@ Added a directly downloadable, install-ready build to the repository:
   ready `Hemopepsia/` folder.
 - `scripts/package-release.ps1` builds the solution in Release, checks all
   five required files, and regenerates the version-named archive from the
-  manifest version. After the D29 drain-kill credit rebuild the archive is
-  40,739 bytes; its SHA-256 is
-  `ae64036bafe6c07d16157328de63579e3f449d65e2b32086915546379c7aecdc`.
+  manifest version. After the D30 0.1.1 rebuild the archive is 41,088 bytes;
+  its SHA-256 is
+  `85386b8c526e0893b385335b88519828aa72d4988f7d0edefd82e5c862a6b141`.
 - Verification extracted the archive into a clean temporary folder and ran
   `meitou-tools mod-check` against that extracted `Hemopepsia` folder for 120
   ticks: PASS. This checks the actual archive payload rather than only the
@@ -746,10 +749,53 @@ melee defeater):
   SHA-256
   `ae64036bafe6c07d16157328de63579e3f449d65e2b32086915546379c7aecdc`.
 
+## D30 — 0.1.1: wider Feed reach and full-hunger healing
+
+Two small gameplay changes, released as **0.1.1**:
+
+- `FeedReach` rises from 3.0 to **4.0 distance units** for starting a feed;
+  an active feed keeps its existing extra 1.0 tolerance. The PC can feed while
+  standing next to the target rather than needing near-overlap.
+- While a living Hemopepsia vampire's Hunger is full (**3.0** on the 0-3 bar),
+  a character-scoped modifier multiplies `BodyNumber.HealRate` by **10**:
+  key `hemopepsia.vampirism.full-hunger-heal`, `ModifierOp.Multiply`, amount
+  `VampireFeedingRules.FullHungerHealMultiplier`. The native
+  `MedicalState.HealRate` still reads `ctx.Race.HealRate`, so the ordinary
+  native healing/part-treatment/stun/blood-recovery consumers receive the
+  factor, and it composes with the game's Healing rate setting and other
+  modifiers. The modifier is removed when Hunger drops below full or the
+  character dies/leaves the vampire race. It is derived from live Hunger and
+  re-applied after load; there is no new save field. The Hunger cap and the
+  target's blood-drain rate are unchanged.
+- `VampirismSystem` tracks the full-hunger modifier state separately from the
+  skill-scale modifiers and clears both keys correctly. Its debug status now
+  reports `vampirism.fullHeal=<count>`.
+- Live headless check on `[savegame]` with a spawned full-hunger Scorchlander
+  Vampire: after feeding started, `hemo-debug-status` reported
+  `vampirism.applied=1;vampirism.fullHeal=1`; after the drain finished and the
+  actor's Hunger naturally fell below full, it reported `fullHeal=0`, while
+  the same run still reported `credited=1` for the lethal feed. This confirms
+  the modifier is applied and removed at the Hunger boundary; the x10 numeric
+  result follows from the `BodyNumber.HealRate` multiply read by
+  `MedicalState.HealRate` in the 0.56.0 assembly.
+- `VampireFeedingRules` now owns the full-Hunger threshold and factor; four
+  boundary cases were added and the suite is **85/85**. No persisted shape was
+  added.
+- User rule recorded in `AGENTS.md`: every change, including small edits,
+  bumps the patch version in both `ModIdentity.Version` and the manifest and
+  rebuilds the versioned archive. `ModIdentity.Version` and
+  `mod/Hemopepsia/meitou.json` are now **0.1.1**; the old 0.1.0 archive was
+  removed.
+- Verification: clean Debug/Release builds, **85/85 tests**, 0.56.0 headless
+  `mod-check`, installed check and clean extracted-archive check. Rebuilt
+  archive: 41,088 bytes, SHA-256
+  `85386b8c526e0893b385335b88519828aa72d4988f7d0edefd82e5c862a6b141`.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-28 | **D30 — 0.1.1 reach and full-hunger healing.** Raised Feed start reach from 3.0 to 4.0 units. A full Hunger bar now multiplies native healing rate by 10 through a character `BodyNumber.HealRate` modifier; the buff follows the live full/not-full state. Bumped version to 0.1.1, recorded the version rule, added four tests (85/85), rebuilt and verified the new archive. |
 | 2026-12-28 | **D29 — Lethal-drain killer attribution.** A living target fed to death now attributes the `BloodLoss` death to its player feeder before the native death observers run, setting `DefeatedBy` and the event's `Killer`; relations, squad memory and unique-kill state then follow the normal engine path. Verified live in headless play; four tests added (81/81) and the archive rebuilt. |
 | 2026-12-28 | **D28 — Meitou 0.56.0.** Updated `Meitou.References` and manifest range to 0.56.x, synced the 118-file docs snapshot, verified clean build/tests, reflection targets and 0.56.0 mod-check, and rebuilt the release archive. |
 | 2026-12-27 | **D27 — Feed success-chance indicator.** Feed's right-click row now uses the native chance-column encoding, showing the same live Kidnap percentage when a roll is required and 100% for unconditional starts. Feed uses the selection lead so the displayed chance matches its roll; added six tests and rebuilt the archive. |

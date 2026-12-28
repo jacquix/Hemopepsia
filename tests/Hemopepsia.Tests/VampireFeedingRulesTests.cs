@@ -43,4 +43,14 @@ public sealed class VampireFeedingRulesTests
         Assert.False(VampireFeedingRules.HasBloodRemaining(-100.01, 100));
         Assert.False(VampireFeedingRules.HasBloodRemaining(1, 0));
     }
+
+    [Theory]
+    [InlineData(0f, 1f)]
+    [InlineData(2.99f, 1f)]
+    [InlineData(3f, 10f)]
+    [InlineData(3.5f, 10f)]
+    public void OnlyAFullHungerBarGivesTheTenfoldHealingRate(float hunger, float expected)
+    {
+        Assert.Equal(expected, VampireFeedingRules.HealRateMultiplier(hunger));
+    }
 }

@@ -17,6 +17,7 @@ internal sealed class VampirismSystem : ITickSystem, IWorldReady, IModSaveData, 
     public const string GroupName = "Vampirism";
     public const string EffectId = "hemopepsia.vampirism";
     public const string ModifierKey = "hemopepsia.vampirism";
+    public const string FullHungerHealModifierKey = ModifierKey + ".full-hunger-heal";
 
     private const uint LedgerMagic = 0x484D5648;
     private const int LedgerVersion = 1;
@@ -49,6 +50,7 @@ internal sealed class VampirismSystem : ITickSystem, IWorldReady, IModSaveData, 
     private static StatusEffect? _effect;
 
     private readonly Dictionary<CharacterId, float> _appliedScale = new();
+    private readonly HashSet<CharacterId> _fullHungerHeal = new();
     private readonly Dictionary<ulong, HashSet<ulong>> _rewardedVictims = new();
     private int _awarded;
     private int _duplicateVictims;
@@ -210,6 +212,7 @@ internal sealed class VampirismSystem : ITickSystem, IWorldReady, IModSaveData, 
             CharacterStats? stats = cold.Stats;
             float level = stats is null ? 0f : skill.Level(stats);
             float desired = VampirismRules.BonusScale(level, medical.Hunger);
+            UpdateFullHungerHeal(world, id, medical);
             if (_appliedScale.TryGetValue(id, out float previous) && previous == desired)
             {
                 continue;
@@ -237,11 +240,44 @@ internal sealed class VampirismSystem : ITickSystem, IWorldReady, IModSaveData, 
         }
     }
 
+    private void UpdateFullHungerHeal(World world, CharacterId id, MedicalState medical)
+    {
+        float multiplier = VampireFeedingRules.HealRateMultiplier(medical.Hunger);
+        bool full = multiplier > 1.0f;
+        if (full == _fullHungerHeal.Contains(id))
+        {
+            return;
+        }
+
+        ModifierSet modifiers = world.Modifiers.ForCharacter(id);
+        if (full)
+        {
+            modifiers.Set(
+                FullHungerHealModifierKey,
+                ModifierTarget.Of(BodyNumber.HealRate),
+                ModifierOp.Multiply,
+                multiplier,
+                priority: 0);
+            _fullHungerHeal.Add(id);
+        }
+        else
+        {
+            modifiers.RemoveAll(FullHungerHealModifierKey);
+            _fullHungerHeal.Remove(id);
+        }
+    }
+
     private void ClearModifiers(World world, CharacterId id)
     {
-        if (_appliedScale.Remove(id))
+        bool hadScale = _appliedScale.Remove(id);
+        bool hadHeal = _fullHungerHeal.Remove(id);
+        if (hadScale)
         {
             world.Modifiers.ForCharacter(id).RemoveAll(ModifierKey);
+        }
+        if (hadHeal)
+        {
+            world.Modifiers.ForCharacter(id).RemoveAll(FullHungerHealModifierKey);
         }
     }
 
@@ -319,7 +355,7 @@ internal sealed class VampirismSystem : ITickSystem, IWorldReady, IModSaveData, 
     }
 
     public string Describe() =>
-        $"vampirism.skill={SkillId};vampirism.group={GroupName};vampirism.awarded={_awarded};vampirism.duplicateVictims={_duplicateVictims};vampirism.applied={_appliedScale.Count}";
+        $"vampirism.skill={SkillId};vampirism.group={GroupName};vampirism.awarded={_awarded};vampirism.duplicateVictims={_duplicateVictims};vampirism.applied={_appliedScale.Count};vampirism.fullHeal={_fullHungerHeal.Count}";
 
     private IEnumerable<(ulong Feeder, HashSet<ulong> Victims)> SortedFeeders()
     {

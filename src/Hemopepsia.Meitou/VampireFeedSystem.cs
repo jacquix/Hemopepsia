@@ -23,7 +23,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
 {
     public const int RowNumber = 1000;
     public static readonly TaskType Row = (TaskType)RowNumber;
-    private const float FeedReach = 3.0f;
+    private const float FeedReach = 4.0f;
     private const long CrimeRefreshTicks = 15;
     private const long RetryApproachTicks = 15;
     private const string FeedingClipName = "medic";

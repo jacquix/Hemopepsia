@@ -26,7 +26,7 @@ wrong shape.
 Phases 1–6 and the sun-exposure, creation-note, Vampirism-skill,
 feeding-animation and red-eye features below are implemented in code. The production
 classes replace the Phase 0 probe names. The verified state at this point is:
-clean build, **81/81 unit tests**, and a headless `meitou-tools mod-check` on
+clean build, **85/85 unit tests**, and a headless `meitou-tools mod-check` on
 `[savegame]` for 120 ticks. The user's initial in-game test confirmed feeding and
 the Assault trigger work. The remaining work is the in-game verification and
 bugfixing pass.
@@ -73,8 +73,8 @@ product clarifications received so far.
 - Vampire clones are offered only for explicit vampire creation, never for
   ordinary creation, surgeons, recruits or other race pickers.
 - Feeding continues when the vampire's hunger bar is already full. The bar
-  stays capped at 100% with no further vampire effect, while the target's
-  normal blood-loss drain continues unchanged.
+  stays capped at 100%, but a full bar gives the vampire a ×10 healing-rate
+  bonus, while the target's normal blood-loss drain continues unchanged.
 
 ## Findings by wishlist item
 
@@ -244,6 +244,20 @@ agree with the game's existing Kidnap and medical paths.
   and `DeathCharged == false`. Existing killing blows and corpse feeding are
   not credited. Pending entries are dropped on any other report, when blood is
   healed back above the boundary, or by an expiry limit.
+- Feed starts at a proximity radius of 4.0 distance units (raised from 3.0;
+  an active feed keeps its extra 1.0 tolerance). This keeps the PC beside the
+  target instead of requiring near-overlap.
+- **Full-hunger healing:** while a living Hemopepsia vampire's actual Hunger
+  is full (3.0 on the bar's 0-3 scale), its `BodyNumber.HealRate` is multiplied
+  by 10 through the character-scoped modifier table
+  (`hemopepsia.vampirism.full-hunger-heal`, `ModifierOp.Multiply`). The native
+  `MedicalState.HealRate` reads that race value, so ordinary part healing,
+  treatment recovery, stun recovery and blood recovery all receive the factor;
+  it composes with the normal Healing rate setting and other modifiers. The
+  factor is removed when Hunger drops below full, the vampire becomes dead or
+  loses its vampire race, and is re-applied from the live Hunger value on load
+  (derived state, no new save field). The bar stays capped and the target's
+  blood drain is unchanged.
 - The native `stop_movement` action (R by default) ends the running character
   task. Tie feeding to the task's `Start`/`End` lifecycle so this native stop
   ends the feed through the normal path. Do not register a second default-R
@@ -268,10 +282,10 @@ agree with the game's existing Kidnap and medical paths.
   restoration is 3 hunger points, so the full-pool example is 0.075 hunger
   points per second over 40 seconds.
 - **A full hunger bar does not stop feeding.** Cap the vampire's hunger at 100%
-  (3 points); beyond that the feed gives the vampire no further effect. Keep
-  draining the target at the same rate and under the same normal blood-loss
-  rules until the vampire cancels with Stop or the target reaches the depleted
-  threshold.
+  (3 points). While the bar is full, the vampire's healing rate is multiplied
+  by 10; below full it returns to normal. Keep draining the target at the same
+  rate and under the same normal blood-loss rules until the vampire cancels
+  with Stop or the target reaches the depleted threshold.
 - **Depletion means the vanilla lethal threshold, not zero blood.** Zero is in
   the loss-of-consciousness region. Continue feeding a living target
   until it crosses the normal lethal threshold, then force-stop. For a target
@@ -624,8 +638,9 @@ determinism, live play, both UI modes and the confirmed product details below.
    creation. They are excluded from ordinary creation, surgeon, recruit and
    every other race picker.
 2. **Feeding at a full hunger bar:** allow feeding to continue. A full vampire
-   can still drain a target; the hunger bar stays at 100% with no additional
-   vampire effect, and the target's normal blood-loss logic applies unchanged.
+   can still drain a target; the hunger bar stays at 100% and the vampire's
+   healing rate is multiplied by 10 while full, and the target's normal
+   blood-loss logic applies unchanged.
 3. **Pick Up eligibility (2026-12-27):** any non-friendly, non-player-faction
    living NPC that can be picked up while down or asleep can be fed from.
    Kidnap-offered targets keep the assassination roll and failed-kidnap route;
