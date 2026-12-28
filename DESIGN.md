@@ -26,7 +26,7 @@ wrong shape.
 Phases 1–6 and the sun-exposure, creation-note, Vampirism-skill,
 feeding-animation and red-eye features below are implemented in code. The production
 classes replace the Phase 0 probe names. The verified state at this point is:
-clean build, **77/77 unit tests**, and a headless `meitou-tools mod-check` on
+clean build, **81/81 unit tests**, and a headless `meitou-tools mod-check` on
 `[savegame]` for 120 ticks. The user's initial in-game test confirmed feeding and
 the Assault trigger work. The remaining work is the in-game verification and
 bugfixing pass.
@@ -231,6 +231,19 @@ agree with the game's existing Kidnap and medical paths.
   unconditional starts show 100. The actor is the selection's lead (last
   selected), whose snapshot computed that chance and whose feed performs the
   roll.
+- A living target pushed across the lethal blood boundary by Feed is credited
+  to that player feeder. `CharacterCold.DefeatedBy` is the game's effective
+  killer field for non-killing-blow deaths: `CombatSystem.Died` reads it,
+  applies the native `Killed` faction deed and squad memory, and marks a unique
+  victim as player-killed. `CharacterDeath.Killer` is only the observer-event
+  payload and is ignored by that built-in consumer, so both must be supplied.
+  The system records a pending victim-to-feeder credit at the lethal drain,
+  then a Harmony prefix on `DeathObservers.Report` sets `DefeatedBy` and the
+  event's `Killer` before observers run. It requires a living target, the
+  pending credit, a resolved player feeder, `BloodLoss`, no killer argument,
+  and `DeathCharged == false`. Existing killing blows and corpse feeding are
+  not credited. Pending entries are dropped on any other report, when blood is
+  healed back above the boundary, or by an expiry limit.
 - The native `stop_movement` action (R by default) ends the running character
   task. Tie feeding to the task's `Start`/`End` lifecycle so this native stop
   ends the feed through the normal path. Do not register a second default-R
@@ -550,8 +563,9 @@ entries but did not get a clean front-facing screenshot in that smoke session.
 2. **Feeding task: passed.** An owned task row (1000) lowered a full, K.O.
    target's vanilla blood from `79.6979` to `0.2714` over 301 ticks and to
    `-79.9415` over 606 ticks, ending at the lethal boundary. The game reported
-   exactly one `BloodLoss` death, with no killer, on the next tick. The native
-   Stop command ended the same task with reason `Stopped`; after 65 further
+   exactly one `BloodLoss` death, with no killer (before D29's credit hook),
+   on the next tick. The native Stop command ended the same task with reason
+   `Stopped`; after 65 further
    ticks the target's blood was still `64.0764`.
 3. **Start prompt: passed in both UI modes.** In both `--ui faithful` and
    `--ui meitou`, clicking the title's New Game opened the shared message

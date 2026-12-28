@@ -27,6 +27,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     private const long CrimeRefreshTicks = 15;
     private const long RetryApproachTicks = 15;
     private const string FeedingClipName = "medic";
+    private const long MaxPendingCreditTicks = 300;
 
     private enum FeedPhase
     {
@@ -49,13 +50,22 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         public string StopReason { get; set; } = "";
     }
 
+    private sealed class PendingKillCredit(CharacterId actor, float capacity, long sinceTick)
+    {
+        public CharacterId Actor { get; } = actor;
+        public float Capacity { get; } = capacity;
+        public long SinceTick { get; } = sinceTick;
+    }
+
     private readonly GameDatabase _data;
     private readonly RngPurpose _purpose;
     private readonly Dictionary<int, ActiveFeed> _active = new();
+    private readonly Dictionary<CharacterId, PendingKillCredit> _pendingKillCredit = new();
     private int _started;
     private int _completed;
     private int _failedRolls;
     private int _deathReports;
+    private int _attributedDeaths;
     private string _lastEvent = "none";
     private float _lastChance;
     private float _lastRoll = -1f;
@@ -92,6 +102,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     public void SlowWorld(World world)
     {
         VampireCreation.Tick(world, _data);
+        PrunePendingKillCredits(world);
         if (_active.Count == 0)
         {
             return;
@@ -147,7 +158,68 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     {
         _deathReports++;
         _lastEvent = FormattableString.Invariant(
-            $"death:{death.Victim};cause={death.Cause};tick={death.Tick};reports={_deathReports}");
+            $"death:{death.Victim};cause={death.Cause};tick={death.Tick};killer={death.Killer};killerFaction={death.KillerFaction};reports={_deathReports};credited={_attributedDeaths}");
+    }
+
+    /// <summary>
+    /// Claims a lethal-drain victim just before DeathObservers.Report builds
+    /// the event and before CombatSystem.Died applies the normal kill credit.
+    /// Returns the actor in the native event's Killer field as well.
+    /// </summary>
+    internal void ClaimDrainKillCredit(World world, int slot, ref CharacterId killer)
+    {
+        CharacterId victimId = world.Characters.IdOf(slot);
+        if (!_pendingKillCredit.TryGetValue(victimId, out PendingKillCredit? credit))
+        {
+            return;
+        }
+
+        _pendingKillCredit.Remove(victimId);
+        CharacterCold? victim = world.Characters.Cold(slot);
+        MedicalState? medical = victim?.Medical;
+        if (victim is null
+            || medical is null
+            || !medical.Dead
+            || !medical.DeathUnreported
+            || medical.DeathCharged
+            || medical.Cause != DeathCause.BloodLoss
+            || !killer.IsNone)
+        {
+            return;
+        }
+
+        if (!world.Characters.TryResolveNext(credit.Actor, out int actorSlot)
+            || actorSlot == slot
+            || world.Characters.Cold(actorSlot) is not { } actor
+            || !actor.IsPlayer)
+        {
+            return;
+        }
+
+        // Leave DeathCharged false: that is what makes CombatSystem.Died
+        // resolve this killer and run the native faction, memory and unique
+        // consequences once.
+        victim.DefeatedBy = credit.Actor;
+        killer = credit.Actor;
+        _attributedDeaths++;
+        _lastEvent = FormattableString.Invariant(
+            $"drain-kill-credit:actor={credit.Actor};target={victimId};tick={world.Tick}");
+    }
+
+    private void PrunePendingKillCredits(World world)
+    {
+        foreach ((CharacterId victimId, PendingKillCredit credit) in _pendingKillCredit.ToArray())
+        {
+            bool stale = !world.Characters.TryResolveNext(victimId, out int slot)
+                || world.Characters.Cold(slot)?.Medical is not { } medical
+                || medical.Dead
+                || medical.Blood >= -credit.Capacity
+                || world.Tick - credit.SinceTick > MaxPendingCreditTicks;
+            if (stale)
+            {
+                _pendingKillCredit.Remove(victimId);
+            }
+        }
     }
 
     public string Describe()
@@ -158,7 +230,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             : FormattableString.Invariant(
                 $"{first.Phase};{first.Target};capacity={first.Capacity:F3};startBlood={first.StartBlood:F3}");
         string counts = FormattableString.Invariant(
-            $"active={_active.Count};first=[{firstText}];started={_started};completed={_completed};failedRolls={_failedRolls}");
+            $"active={_active.Count};first=[{firstText}];started={_started};completed={_completed};failedRolls={_failedRolls};credited={_attributedDeaths}");
         return counts + FormattableString.Invariant(
             $";chance={_lastChance:F1};roll={_lastRoll:F1};blood={_lastBlood:F4};last=[{_lastEvent}]");
     }
@@ -425,6 +497,14 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
 
         if (targetMedical.Blood < -feed.Capacity)
         {
+            if (VampireFeedPolicy.ShouldCreditDrainKill(
+                    targetMedical.Dead,
+                    targetMedical.Blood,
+                    feed.Capacity))
+            {
+                _pendingKillCredit[target.Id] =
+                    new PendingKillCredit(actor.Id, feed.Capacity, world.Tick);
+            }
             Finish(world, actorSlot, "depleted");
         }
     }

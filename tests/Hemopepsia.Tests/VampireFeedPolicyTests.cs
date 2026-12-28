@@ -63,6 +63,22 @@ public sealed class VampireFeedPolicyTests
         Assert.Equal(100f, VampireFeedPolicy.SuccessChancePercent(false, 0f));
     }
 
+    [Theory]
+    [InlineData(false, -101f, 100f, true)]
+    [InlineData(false, -100f, 100f, false)]
+    [InlineData(false, -99f, 100f, false)]
+    [InlineData(true, -101f, 100f, false)]
+    public void OnlyLivingTargetsCrossingTheLethalBoundaryEarnDrainKillCredit(
+        bool targetWasDead,
+        float bloodAfter,
+        float capacity,
+        bool expected)
+    {
+        Assert.Equal(
+            expected,
+            VampireFeedPolicy.ShouldCreditDrainKill(targetWasDead, bloodAfter, capacity));
+    }
+
     private static bool Eligible(
         bool isDead,
         bool organic = true,

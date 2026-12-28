@@ -34,6 +34,13 @@ public static class VampireFeedPolicy
     public static bool NeedsKidnapRoll(bool isDead, bool animal, bool kidnapOffered) =>
         !isDead && !animal && kidnapOffered;
 
+    /// <summary>
+    /// A feed earns kill credit only when its drain pushes a still-living
+    /// target across the lethal boundary. Feeding a corpse earns nothing.
+    /// </summary>
+    public static bool ShouldCreditDrainKill(bool targetWasDead, float bloodAfter, float capacity) =>
+        !targetWasDead && bloodAfter < -capacity;
+
     /// <summary>The percentage shown beside Feed: the same Kidnap chance when it rolls, else 100%.</summary>
     public static float SuccessChancePercent(bool needsKidnapRoll, float? kidnapChance) =>
         needsKidnapRoll

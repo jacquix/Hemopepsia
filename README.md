@@ -82,7 +82,11 @@ pwsh ./scripts/package-release.ps1
 - `src/Hemopepsia.Meitou/VampireFeedSystem.cs` — Feed task walk/approach,
   pickup-eligibility matching, Kidnap chance/failed reaction where applicable,
   blood-to-hunger transfer, depletion, the feeding `medic` placeholder
-  animation, native Stop cleanup and standard Assault reporting.
+  animation, native Stop cleanup, standard Assault reporting and lethal-drain
+  kill credit.
+- `src/Hemopepsia.Meitou/VampireFeedKillCreditPatch.cs` — death-report prefix
+  that attributes a feeding kill to its player feeder before the game's native
+  death observers run.
 - `src/Hemopepsia.Meitou/VampireWitnessRemarks.cs` — ambient disgusted
   speech-bubble remarks from a visible nearby NPC when non-criminal feeding
   starts, using the editable phrase list.

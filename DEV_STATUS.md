@@ -528,9 +528,9 @@ Added a directly downloadable, install-ready build to the repository:
   ready `Hemopepsia/` folder.
 - `scripts/package-release.ps1` builds the solution in Release, checks all
   five required files, and regenerates the version-named archive from the
-  manifest version. After the D28 Meitou 0.56.0 rebuild the archive is 39,905
-  bytes; its SHA-256 is
-  `baf6e42227f8e49102c66412873ed3bb425277d9f99f773de1df1dbf854743b8`.
+  manifest version. After the D29 drain-kill credit rebuild the archive is
+  40,739 bytes; its SHA-256 is
+  `ae64036bafe6c07d16157328de63579e3f449d65e2b32086915546379c7aecdc`.
 - Verification extracted the archive into a clean temporary folder and ran
   `meitou-tools mod-check` against that extracted `Hemopepsia` folder for 120
   ticks: PASS. This checks the actual archive payload rather than only the
@@ -707,10 +707,50 @@ Updated the project and manifest to Meitou **0.56.0**:
 The headless smoke check proves loading and initialization, not every in-game
 behaviour path; existing in-game verification notes still apply.
 
+## D29 — Lethal-drain killer attribution
+
+Feeding a living target to death now gives the player feeder the native kill
+credit instead of leaving the death uncredited (or credited to an earlier
+melee defeater):
+
+- The game's effective killer field is `CharacterCold.DefeatedBy`.
+  `CombatSystem.Died` reads it (not the `CharacterDeath.Killer` observer
+  payload) when `MedicalState.DeathCharged` is false: it applies
+  `FactionDeeds.Died` (the `Killed` relation event and squad memory) and, for a
+  player defeater, `UniqueCharacters.Died` with player responsibility.
+- When a living feed target crosses the lethal blood boundary,
+  `VampireFeedSystem` records a pending victim-to-feeder credit. A Harmony
+  prefix on `DeathObservers.Report` claims that credit before any death
+  observer runs, sets `DefeatedBy` to the player feeder, and passes the same
+  feeder through the event's `Killer` argument (so `KillerFaction` is computed
+  from them). `DeathCharged` is deliberately left false.
+- Credit requires `DeathCause.BloodLoss`, an unreported death, no killer
+  argument, no charged death, and a still-resolved player feeder. A real
+  killing blow, a death of another cause, or feeding an already-dead corpse is
+  left to the original path. Pending entries are dropped on any other report,
+  when the blood is restored above the boundary, or after 300 ticks; they live
+  only in memory and add no save field.
+- `VampireFeedPolicy.ShouldCreditDrainKill` holds the pure living-target /
+  lethal-boundary gate. Four tests were added; the suite is now **81/81**.
+- Live headless check on `[savegame]`: a spawned Scorchlander Vampire player
+  character fed a spawned K.O. Dust Bandit for 1,220 stepped ticks; the target
+  reached `state=dead`, `completed=1`, `credited=1`, and the reported death was
+  `cause=BloodLoss`, `killer=<the feeder>`, `killerFaction=<the player
+  faction>`. The test faction's relation was already at its minimum, so the
+  separate relation delta was not observable; the live run verifies the credit
+  hook and killer payload, while the native `CombatSystem.Died` consumer path
+  is verified statically against 0.56.0 (it reads the `DefeatedBy` this hook
+  sets before dispatching observers).
+- Verification: clean Debug/Release builds, **81/81 tests**, 0.56.0 headless
+  `mod-check`, and the extracted archive. Rebuilt archive: 40,739 bytes,
+  SHA-256
+  `ae64036bafe6c07d16157328de63579e3f449d65e2b32086915546379c7aecdc`.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-28 | **D29 — Lethal-drain killer attribution.** A living target fed to death now attributes the `BloodLoss` death to its player feeder before the native death observers run, setting `DefeatedBy` and the event's `Killer`; relations, squad memory and unique-kill state then follow the normal engine path. Verified live in headless play; four tests added (81/81) and the archive rebuilt. |
 | 2026-12-28 | **D28 — Meitou 0.56.0.** Updated `Meitou.References` and manifest range to 0.56.x, synced the 118-file docs snapshot, verified clean build/tests, reflection targets and 0.56.0 mod-check, and rebuilt the release archive. |
 | 2026-12-27 | **D27 — Feed success-chance indicator.** Feed's right-click row now uses the native chance-column encoding, showing the same live Kidnap percentage when a roll is required and 100% for unconditional starts. Feed uses the selection lead so the displayed chance matches its roll; added six tests and rebuilt the archive. |
 | 2026-12-27 | **D26 — Live Vampirism bonus breakdown.** Both stats windows now rebuild the skill's Affects list from the selected profile's current level and Hunger: all 11 target stats show their current `+X.XX%` bonus. Added formatting tests and rebuilt the archive. |
