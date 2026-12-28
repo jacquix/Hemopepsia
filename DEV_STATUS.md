@@ -528,9 +528,9 @@ Added a directly downloadable, install-ready build to the repository:
   ready `Hemopepsia/` folder.
 - `scripts/package-release.ps1` builds the solution in Release, checks all
   five required files, and regenerates the version-named archive from the
-  manifest version. After the D26 profile-display rebuild the archive is 39,706
+  manifest version. After the D27 Feed-chance rebuild the archive is 39,893
   bytes; its SHA-256 is
-  `b96a1ba2bae1e0a3201c87607fd814c9611b548bdf0a5a7b631b8b73d5c561f0`.
+  `139dbc89dd80db58085b67c59a918305d4e51c2327617c4133e20212685c50c5`.
 - Verification extracted the archive into a clean temporary folder and ran
   `meitou-tools mod-check` against that extracted `Hemopepsia` folder for 120
   ticks: PASS. This checks the actual archive payload rather than only the
@@ -664,10 +664,34 @@ target, recalculated whenever either stats window builds the profile details:
   release archive: 39,706 bytes, SHA-256
   `b96a1ba2bae1e0a3201c87607fd814c9611b548bdf0a5a7b631b8b73d5c561f0`.
 
+## D27 — Feed success-chance indicator
+
+The Feed context-menu row now carries the same chance column as Kidnap and
+Stealth KO:
+
+- `UiMenuVerb` has no chance field, so the Feed caption uses the game's own
+  context-menu encoding: `Feed\t<N>`, where `N` is the integer 0-100 percentage
+  produced with the same invariant rounding/clamping as the native
+  `WithChance` captions. The menu's own `SplitChance` parser moves the number
+  into its right-hand `%` column.
+- `VampireFeedPolicy.SuccessChancePercent` uses the target's current
+  `CharacterSnapshot.KidnapChance` when Feed requires a Kidnap roll, matching
+  the native Kidnap row; dead, animal and plain Pick Up targets are
+  unconditional and show 100. Missing chance falls back to 100 like Kidnap.
+- Feed now operates on the selection's lead (the last selected character),
+  because that is the actor against which `KidnapChance` is calculated and
+  matches the native Kidnap/KO menu semantics. The target's snapshot is still
+  used without the seat-only Hud requirement.
+- Added six chance formatting/calculation cases; the suite is now **77/77**.
+  Clean build, Debug/Release tests and Meitou 0.53.0 headless `mod-check` pass.
+  Rebuilt the archive: 39,893 bytes, SHA-256
+  `139dbc89dd80db58085b67c59a918305d4e51c2327617c4133e20212685c50c5`.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-27 | **D27 — Feed success-chance indicator.** Feed's right-click row now uses the native chance-column encoding, showing the same live Kidnap percentage when a roll is required and 100% for unconditional starts. Feed uses the selection lead so the displayed chance matches its roll; added six tests and rebuilt the archive. |
 | 2026-12-27 | **D26 — Live Vampirism bonus breakdown.** Both stats windows now rebuild the skill's Affects list from the selected profile's current level and Hunger: all 11 target stats show their current `+X.XX%` bonus. Added formatting tests and rebuilt the archive. |
 | 2026-12-27 | **D25 — Meitou 0.53.0.** Updated `Meitou.References` and manifest range to 0.53.x, synced docs, updated current version pins, verified clean build, tests, reflection target and 0.53.0 mod-check, and rebuilt the release archive. |
 | 2026-12-27 | **D24 — Slower feeding.** Halved both blood loss and normalized hunger gain: full-to-lethal is now 40 seconds (was 20); updated Core rules/tests and current design docs, rebuilt and verified the release archive. |

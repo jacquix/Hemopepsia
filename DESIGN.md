@@ -26,7 +26,7 @@ wrong shape.
 Phases 1–6 and the sun-exposure, creation-note, Vampirism-skill,
 feeding-animation and red-eye features below are implemented in code. The production
 classes replace the Phase 0 probe names. The verified state at this point is:
-clean build, **71/71 unit tests**, and a headless `meitou-tools mod-check` on
+clean build, **77/77 unit tests**, and a headless `meitou-tools mod-check` on
 `[savegame]` for 120 ticks. The user's initial in-game test confirmed feeding and
 the Assault trigger work. The remaining work is the in-game verification and
 bugfixing pass.
@@ -223,6 +223,14 @@ agree with the game's existing Kidnap and medical paths.
   faction and friendly data) for non-selected targets; when a Hud is available,
   its blood capacity/remaining blood is an additional guard. The live task
   validation remains authoritative for exact blood remaining.
+- The Feed row shows its success chance in the native context-menu chance
+  column. `UiMenuVerb` has no chance field, so the caption uses the menu's own
+  tab separator and integer percentage format (`Feed\tNN`): the same encoding
+  the game's Kidnap and Stealth KO captions use. A Kidnap-roll target reuses
+  `CharacterSnapshot.KidnapChance` (the same value as the native Kidnap row);
+  unconditional starts show 100. The actor is the selection's lead (last
+  selected), whose snapshot computed that chance and whose feed performs the
+  roll.
 - The native `stop_movement` action (R by default) ends the running character
   task. Tie feeding to the task's `Start`/`End` lifecycle so this native stop
   ends the feed through the normal path. Do not register a second default-R

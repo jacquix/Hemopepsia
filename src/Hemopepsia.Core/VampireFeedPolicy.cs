@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Hemopepsia.Core;
 
 /// <summary>The product rules that decide whether a target can be fed from.</summary>
@@ -31,4 +33,20 @@ public static class VampireFeedPolicy
     /// </summary>
     public static bool NeedsKidnapRoll(bool isDead, bool animal, bool kidnapOffered) =>
         !isDead && !animal && kidnapOffered;
+
+    /// <summary>The percentage shown beside Feed: the same Kidnap chance when it rolls, else 100%.</summary>
+    public static float SuccessChancePercent(bool needsKidnapRoll, float? kidnapChance) =>
+        needsKidnapRoll
+            ? Math.Clamp(kidnapChance ?? 100f, 0f, 100f)
+            : 100f;
+
+    /// <summary>
+    /// Encodes the chance in the caption using the context menu's native
+    /// chance-column separator and integer format.
+    /// </summary>
+    public static string CaptionWithChance(bool needsKidnapRoll, float? kidnapChance)
+    {
+        float chance = SuccessChancePercent(needsKidnapRoll, kidnapChance);
+        return "Feed\t" + chance.ToString("0", CultureInfo.InvariantCulture);
+    }
 }

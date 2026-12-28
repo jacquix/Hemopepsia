@@ -44,6 +44,25 @@ public sealed class VampireFeedPolicyTests
         Assert.False(Eligible(isDead: true, organic: true, bloodRemaining: false));
     }
 
+    [Theory]
+    [InlineData(true, 37.6f, "Feed\t38")]
+    [InlineData(true, 0f, "Feed\t0")]
+    [InlineData(true, 100f, "Feed\t100")]
+    [InlineData(true, null, "Feed\t100")]
+    [InlineData(false, 25f, "Feed\t100")]
+    public void FeedCaptionShowsTheSameNativeChanceColumn(bool needsKidnapRoll, float? kidnapChance, string expected)
+    {
+        Assert.Equal(expected, VampireFeedPolicy.CaptionWithChance(needsKidnapRoll, kidnapChance));
+    }
+
+    [Fact]
+    public void FeedChanceIsClampedToTheNativeColumnRange()
+    {
+        Assert.Equal(0f, VampireFeedPolicy.SuccessChancePercent(true, -10f));
+        Assert.Equal(100f, VampireFeedPolicy.SuccessChancePercent(true, 120f));
+        Assert.Equal(100f, VampireFeedPolicy.SuccessChancePercent(false, 0f));
+    }
+
     private static bool Eligible(
         bool isDead,
         bool organic = true,

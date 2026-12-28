@@ -87,7 +87,8 @@ pwsh ./scripts/package-release.ps1
   speech-bubble remarks from a visible nearby NPC when non-criminal feeding
   starts, using the editable phrase list.
 - `src/Hemopepsia.Meitou/VampireUiExtension.cs` — right-click Feed row and the
-  cached snapshot/menu data used by its eligibility check.
+  cached snapshot/menu data used by its eligibility check, including its
+  native-context-menu success-chance column.
 - `src/Hemopepsia.Meitou/SunExposureSystem.cs` — the `Sun Exposure` status
   effect and daytime direct-sky tick damage for player-owned Hemopepsia
   vampires, with cloud, rain and Deadlands protection.

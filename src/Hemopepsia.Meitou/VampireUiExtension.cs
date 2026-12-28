@@ -75,9 +75,10 @@ internal sealed class VampireUiExtension : IUiExtension
         CharacterId actorId = actor.Id;
         CharacterId targetId = target.Id;
         long tick = context.Tick;
+        string caption = VampireFeedPolicy.CaptionWithChance(needsKidnapRoll, target.KidnapChance);
         return
         [
-            new UiMenuVerb("Feed", () => context.Enqueue(
+            new UiMenuVerb(caption, () => context.Enqueue(
                 new StartFeedCommand(actorId, targetId, needsKidnapRoll) { Tick = tick })),
         ];
     }
@@ -90,10 +91,12 @@ internal sealed class VampireUiExtension : IUiExtension
             return false;
         }
 
-        CharacterId first = context.Selected[0];
+        // The lead is the last selected character. The target's KidnapChance
+        // is computed against that lead, and Feed's roll uses this same actor.
+        CharacterId lead = context.Selected[context.Selected.Count - 1];
         foreach (CharacterSnapshot candidate in snapshot.Characters)
         {
-            if (candidate.Id.Equals(first))
+            if (candidate.Id.Equals(lead))
             {
                 actor = candidate;
                 break;
