@@ -5,9 +5,9 @@
 > code.
 > Initial in-game feeding/Assault testing passed; bugfixing continues.
 > **Requirements:** `Hemo Wishlist.txt`.
-> **Basis:** the pinned Meitou v0.53.0 documentation and inspection of the
-> installed v0.53.0 runtime assemblies, with the earlier v0.51.0 research
-> revalidated for the upgrade. This is static investigation plus the noted
+> **Basis:** the pinned Meitou v0.56.0 documentation and inspection of the
+> installed v0.56.0 runtime assemblies, with the earlier v0.51.0 and v0.53.0
+> research revalidated for the upgrade. This is static investigation plus the noted
 > headless checks, not a full in-game proof of behaviour.
 
 ## Summary
@@ -176,7 +176,7 @@ hunger, not as wiring the medical blood pool into the hunger display.
 - That gate is not assumed to cover every route. Manual inventory use, being
   fed by a squadmate, and any other direct feeding path need explicit tests.
   Blocking food must not stop a vampire from losing hunger or starving.
-- Player characters have no ordinary free-food floor in v0.53.0, so a player
+- Player characters have no ordinary free-food floor in v0.56.0, so a player
   vampire should not silently hover at a nourished floor. Captivity and
   squadmate-care paths still deserve coverage.
 - The display can remain the ordinary hunger bar. Feeding should raise its
@@ -510,13 +510,13 @@ entries but did not get a clean front-facing screenshot in that smoke session.
 - **API level:** the scaffolding manifest originally declared API 3. The
   Phase 0 spike build now uses later hooks (including `IModDataPhase`,
   `AddConsoleCommand` and `ITaskOwner`), so the manifest declares API 11 to
-  match the v0.53.0 runtime. Keep the declaration aligned with the surface
+  match the v0.56.0 runtime. Keep the declaration aligned with the surface
   actually used.
 - **Public surface versus runtime internals:** documented mod hooks are the
   first choice. Cloning/filtering, the native title dialog and some medical
   integration reach members beyond the documented mod extension surface
   (publicized runtime internals). Keep those behind narrow adapters and treat
-  them as pinned to 0.53.x, not as a stable public contract.
+  them as pinned to 0.56.x, not as a stable public contract.
 - **Persistence:** with the race id as the marker, no new persisted shape is
   planned, so no `DATA_SCHEMA.md` bump is expected for this design. Active
   feeding is transient. If a future decision adds per-character vampire

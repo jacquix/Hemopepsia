@@ -9,13 +9,13 @@ The machine-specific locations below use placeholders:
 - **Kenshi:** `[Kenshi installation folder]`
 - **Meitou:** `[Kenshi installation folder]\mods` is the mod root; the
   versioned tools live at `[Meitou tools folder]\meitou-tools.exe`.
-- **Project pin:** `Meitou.References` **0.53.0** in
+- **Project pin:** `Meitou.References` **0.56.0** in
   `src/Hemopepsia.Meitou/Hemopepsia.Meitou.csproj`; manifest
-  `gameVersion >=0.53.0 <0.54.0`, `apiVersion` 11.
+  `gameVersion >=0.56.0 <0.57.0`, `apiVersion` 11.
 - **Shared SDK:** `[Meitou shared folder]\dotnet\dotnet.exe` (outside
   the repository; `MEITOU_SHARED_ROOT` or `-SharedRoot` overrides the root).
-- **Docs snapshot:** `[Meitou shared folder]\docs\v0.53.0\` — 116 files
-  fetched for Meitou v0.53.0; see `modding.md` for the code-mod API.
+- **Docs snapshot:** `[Meitou shared folder]\docs\v0.56.0\` — 118 files
+  fetched for Meitou v0.56.0; see `modding.md` for the code-mod API.
 
 ## Default install folder
 

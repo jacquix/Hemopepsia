@@ -7,11 +7,11 @@
 
 - Local Git checkout on `main`; `origin` is the public GitHub repository
   `jacquix/Hemopepsia`.
-- Code mod pinned to Meitou **0.53.0** (`Meitou.References` 0.53.0,
-  `gameVersion >=0.53.0 <0.54.0`, `apiVersion` 11).
+- Code mod pinned to Meitou **0.56.0** (`Meitou.References` 0.56.0,
+  `gameVersion >=0.56.0 <0.57.0`, `apiVersion` 11).
 - The shared per-user SDK is `[Meitou shared folder]\dotnet\dotnet.exe`;
-  the shared Meitou v0.53.0 docs snapshot (116 files) is at
-  `[Meitou shared folder]\docs\v0.53.0\`.
+  the shared Meitou v0.56.0 docs snapshot (118 files) is at
+  `[Meitou shared folder]\docs\v0.56.0\`.
 - `HemopepsiaMod` implements `IMod` and `IModDataPhase`. The production code
   implements all planning phases: organic vampire race clones, the shared
   start prompt with a creation-only clone allowlist, skin-tone locking, food
@@ -528,9 +528,9 @@ Added a directly downloadable, install-ready build to the repository:
   ready `Hemopepsia/` folder.
 - `scripts/package-release.ps1` builds the solution in Release, checks all
   five required files, and regenerates the version-named archive from the
-  manifest version. After the D27 Feed-chance rebuild the archive is 39,893
+  manifest version. After the D28 Meitou 0.56.0 rebuild the archive is 39,905
   bytes; its SHA-256 is
-  `139dbc89dd80db58085b67c59a918305d4e51c2327617c4133e20212685c50c5`.
+  `baf6e42227f8e49102c66412873ed3bb425277d9f99f773de1df1dbf854743b8`.
 - Verification extracted the archive into a clean temporary folder and ran
   `meitou-tools mod-check` against that extracted `Hemopepsia` folder for 120
   ticks: PASS. This checks the actual archive payload rather than only the
@@ -687,10 +687,31 @@ Stealth KO:
   Rebuilt the archive: 39,893 bytes, SHA-256
   `139dbc89dd80db58085b67c59a918305d4e51c2327617c4133e20212685c50c5`.
 
+## D28 — Adopt Meitou 0.56.0
+
+Updated the project and manifest to Meitou **0.56.0**:
+
+- `Meitou.References` is now 0.56.0 and `gameVersion` is
+  `>=0.56.0 <0.57.0`. The 0.56.0 manual still reports code-mod API 11, so
+  `apiVersion` remains 11.
+- Synced the 118-file v0.56.0 docs snapshot and updated current pins, examples
+  and tool guidance; historical status entries remain historical records.
+- No C# source change was required: the project builds clean against 0.56.0,
+  all **77/77 tests** pass, the reflection targets
+  `ContextMenuWindow.KidnapOffered` and `FrontendScreens.<player>P` still exist,
+  and `Initialize` plus its Harmony patches run in the headless check.
+- `meitou-tools` 0.56.0 `mod-check` on `[savegame]` (`Opportunix`) for 120
+  ticks: PASS. Rebuilt the release archive: 39,905 bytes, SHA-256
+  `baf6e42227f8e49102c66412873ed3bb425277d9f99f773de1df1dbf854743b8`.
+
+The headless smoke check proves loading and initialization, not every in-game
+behaviour path; existing in-game verification notes still apply.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-28 | **D28 — Meitou 0.56.0.** Updated `Meitou.References` and manifest range to 0.56.x, synced the 118-file docs snapshot, verified clean build/tests, reflection targets and 0.56.0 mod-check, and rebuilt the release archive. |
 | 2026-12-27 | **D27 — Feed success-chance indicator.** Feed's right-click row now uses the native chance-column encoding, showing the same live Kidnap percentage when a roll is required and 100% for unconditional starts. Feed uses the selection lead so the displayed chance matches its roll; added six tests and rebuilt the archive. |
 | 2026-12-27 | **D26 — Live Vampirism bonus breakdown.** Both stats windows now rebuild the skill's Affects list from the selected profile's current level and Hunger: all 11 target stats show their current `+X.XX%` bonus. Added formatting tests and rebuilt the archive. |
 | 2026-12-27 | **D25 — Meitou 0.53.0.** Updated `Meitou.References` and manifest range to 0.53.x, synced docs, updated current version pins, verified clean build, tests, reflection target and 0.53.0 mod-check, and rebuilt the release archive. |

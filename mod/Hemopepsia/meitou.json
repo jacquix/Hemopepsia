@@ -2,7 +2,7 @@
   "id": "hemopepsia",
   "version": "0.1.0",
   "apiVersion": 11,
-  "gameVersion": ">=0.53.0 <0.54.0",
+  "gameVersion": ">=0.56.0 <0.57.0",
   "assemblies": [
     "Hemopepsia.Meitou.dll",
     "Hemopepsia.Core.dll"
