@@ -1,8 +1,11 @@
+using System.IO;
 using System.Numerics;
+using System.Text;
 using Hemopepsia.Core;
 using Meitou.Data;
 using Meitou.Data.Gameplay.Ai;
 using Meitou.Data.Gameplay.Bodies;
+using Meitou.Modding;
 using Meitou.Simulation;
 using Meitou.Simulation.Ai;
 using Meitou.Simulation.Aggro;
@@ -14,12 +17,15 @@ using Meitou.Simulation.Crime;
 using Meitou.Simulation.Dialogue;
 using Meitou.Simulation.Locks;
 using Meitou.Simulation.Movement;
+using Meitou.Simulation.Player;
 using Meitou.Simulation.Population;
+using Meitou.Simulation.Production;
 
 namespace Hemopepsia.Meitou;
 
 /// <summary>The Feed action's one-character task, blood transfer and crime reporting.</summary>
-internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, ICharacterDeathObserver
+internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, ICharacterDeathObserver, IChooserOwner,
+    IOrderOwner, IOrderSteps, IModSaveData
 {
     public const int RowNumber = 1000;
     public static readonly TaskType Row = (TaskType)RowNumber;
@@ -28,6 +34,8 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     private const long RetryApproachTicks = 15;
     private const string FeedingClipName = "medic";
     private const long MaxPendingCreditTicks = 300;
+    private const uint FeedSaveMagic = 0x484D464Au;
+    private const int FeedSaveVersion = 1;
 
     private enum FeedPhase
     {
@@ -46,8 +54,33 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         public long NextCrimeTick { get; set; }
         public long NextApproachTick { get; set; }
         public bool NeedsKidnapRoll { get; set; }
+        public bool OneShot { get; set; }
         public ModClip? AppliedClip { get; set; }
         public string StopReason { get; set; } = "";
+    }
+
+    private sealed class FeedIntent(CharacterId target, bool needsKidnapRoll)
+    {
+        public CharacterId Target { get; } = target;
+        public bool NeedsKidnapRoll { get; } = needsKidnapRoll;
+    }
+
+    private sealed class OneShotFeed(FeedIntent intent, OrderEntry order)
+    {
+        public FeedIntent Intent { get; } = intent;
+        public OrderEntry Order { get; } = order;
+    }
+
+    private sealed class PermanentFeedIntent(
+        CharacterId target,
+        bool needsKidnapRoll,
+        LastingId actorLasting,
+        LastingId targetLasting)
+    {
+        public CharacterId Target { get; } = target;
+        public bool NeedsKidnapRoll { get; } = needsKidnapRoll;
+        public LastingId ActorLasting { get; } = actorLasting;
+        public LastingId TargetLasting { get; } = targetLasting;
     }
 
     private sealed class PendingKillCredit(CharacterId actor, float capacity, long sinceTick)
@@ -60,12 +93,17 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     private readonly GameDatabase _data;
     private readonly RngPurpose _purpose;
     private readonly Dictionary<int, ActiveFeed> _active = new();
+    private readonly Dictionary<(CharacterId Actor, CharacterId Target), PermanentFeedIntent> _jobIntents = new();
+    private readonly Dictionary<CharacterId, OneShotFeed> _oneShots = new();
+    private readonly List<(LastingId Actor, LastingId Target, bool NeedsKidnapRoll)> _loadedJobIntents = new();
     private readonly Dictionary<CharacterId, PendingKillCredit> _pendingKillCredit = new();
     private int _started;
     private int _completed;
     private int _failedRolls;
     private int _deathReports;
     private int _attributedDeaths;
+    private int _jobChecks;
+    private int _jobStarts;
     private string _lastEvent = "none";
     private float _lastChance;
     private float _lastRoll = -1f;
@@ -81,11 +119,17 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     public void Ready(World world, bool fromSave)
     {
         VampireCreation.OnWorldReady(world, fromSave, _data);
+        RestorePermanentFeedIntents(world);
     }
 
     public void RegisterTasks(TaskHandlers tasks)
     {
         tasks.Register(Row, new Handler(this));
+    }
+
+    public void Register(ChooserRegistry chooser)
+    {
+        chooser.Jobs(Row, new FeedJobSource(this));
     }
 
     public void Inputs(World world, IReadOnlyList<SimCommand> commands)
@@ -94,7 +138,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         {
             if (command is StartFeedCommand start)
             {
-                StartTask(world, start);
+                QueueFeedJob(world, start);
             }
         }
     }
@@ -103,6 +147,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     {
         VampireCreation.Tick(world, _data);
         PrunePendingKillCredits(world);
+        PruneFeedIntents(world);
         if (_active.Count == 0)
         {
             return;
@@ -222,6 +267,108 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         }
     }
 
+    private static int FeedJobIndex(CharacterCold cold, CharacterId target)
+    {
+        for (int i = 0; i < cold.Jobs.Count; i++)
+        {
+            if (cold.Jobs[i].Type == Row && cold.Jobs[i].Character.Equals(target))
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static bool IsActorFeedable(CharacterCold? actor, MedicalState? actorMedical) =>
+        actor is not null
+        && actorMedical is not null
+        && !actorMedical.Dead
+        && !actorMedical.Incapacitated
+        && VampireRaceCatalog.IsVampire(actor.Race);
+
+    private void RemoveOneShot(World world, CharacterId actorId)
+    {
+        if (!_oneShots.Remove(actorId, out OneShotFeed? shot))
+        {
+            return;
+        }
+
+        if (world.Characters.TryResolveNext(actorId, out int slot)
+            && world.Characters.Cold(slot) is { } cold)
+        {
+            if (cold.SecondList.Remove(shot.Order))
+            {
+                DecisionSystem.Request(cold);
+            }
+        }
+    }
+
+    private void PruneFeedIntents(World world)
+    {
+        // A permanent Feed job belongs to the player's job list. Its row is
+        // never inserted or removed here; only our matching intent is dropped
+        // when the row itself is gone or the actor has left the world.
+        foreach (((CharacterId actorId, CharacterId targetId), PermanentFeedIntent intent) in _jobIntents.ToArray())
+        {
+            if (!world.Characters.TryResolveNext(actorId, out int actorSlot)
+                || world.Characters.Cold(actorSlot) is not { } actor)
+            {
+                _jobIntents.Remove((actorId, targetId));
+                continue;
+            }
+
+            if (FeedJobIndex(actor, targetId) >= 0)
+            {
+                continue;
+            }
+
+            _jobIntents.Remove((actorId, targetId));
+            if (_active.TryGetValue(actorSlot, out ActiveFeed? active)
+                && !active.OneShot
+                && active.Target.Equals(targetId))
+            {
+                Finish(world, actorSlot, "feed-job-removed");
+            }
+        }
+
+        foreach ((CharacterId actorId, OneShotFeed shot) in _oneShots.ToArray())
+        {
+            if (!world.Characters.TryResolveNext(actorId, out int actorSlot)
+                || world.Characters.Cold(actorSlot) is not { } actor)
+            {
+                _oneShots.Remove(actorId);
+                continue;
+            }
+
+            if (!actor.SecondList.Contains(shot.Order))
+            {
+                if (_active.TryGetValue(actorSlot, out ActiveFeed? active) && active.OneShot)
+                {
+                    Finish(world, actorSlot, "feed-order-removed");
+                }
+                _oneShots.Remove(actorId);
+                continue;
+            }
+
+            MedicalState? actorMedical = actor.Medical;
+            bool targetValid = world.Characters.TryResolveNext(shot.Intent.Target, out int targetSlot)
+                && world.Characters.Cold(targetSlot) is { } target
+                && target.Medical is { } targetMedical
+                && IsEligibleTarget(world, actorSlot, targetSlot, target, targetMedical, out _);
+            if (!IsActorFeedable(actor, actorMedical) || !targetValid)
+            {
+                if (_active.TryGetValue(actorSlot, out ActiveFeed? active) && active.OneShot)
+                {
+                    Finish(world, actorSlot, "feed-order-no-longer-eligible");
+                }
+                else
+                {
+                    RemoveOneShot(world, actorId);
+                }
+            }
+        }
+    }
+
     public string Describe()
     {
         ActiveFeed? first = _active.Values.FirstOrDefault();
@@ -230,12 +377,107 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             : FormattableString.Invariant(
                 $"{first.Phase};{first.Target};capacity={first.Capacity:F3};startBlood={first.StartBlood:F3}");
         string counts = FormattableString.Invariant(
-            $"active={_active.Count};first=[{firstText}];started={_started};completed={_completed};failedRolls={_failedRolls};credited={_attributedDeaths}");
+            $"active={_active.Count};first=[{firstText}];started={_started};completed={_completed};failedRolls={_failedRolls};credited={_attributedDeaths};intents={_jobIntents.Count};oneShots={_oneShots.Count};jobChecks={_jobChecks};jobStarts={_jobStarts}");
         return counts + FormattableString.Invariant(
             $";chance={_lastChance:F1};roll={_lastRoll:F1};blood={_lastBlood:F4};last=[{_lastEvent}]");
     }
 
-    private void StartTask(World world, StartFeedCommand command)
+    public void Write(Stream stream)
+    {
+        using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
+        writer.Write(FeedSaveMagic);
+        writer.Write(FeedSaveVersion);
+        PermanentFeedIntent[] intents = _jobIntents.Values
+            .Where(intent => !intent.ActorLasting.IsNone && !intent.TargetLasting.IsNone)
+            .OrderBy(intent => intent.ActorLasting.Value)
+            .ThenBy(intent => intent.TargetLasting.Value)
+            .ToArray();
+        writer.Write(intents.Length);
+        foreach (PermanentFeedIntent intent in intents)
+        {
+            writer.Write(intent.ActorLasting.Value);
+            writer.Write(intent.TargetLasting.Value);
+            writer.Write(intent.NeedsKidnapRoll);
+        }
+    }
+
+    public void Read(Stream stream)
+    {
+        _loadedJobIntents.Clear();
+        try
+        {
+            using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
+            if (reader.ReadUInt32() != FeedSaveMagic || reader.ReadInt32() != FeedSaveVersion)
+            {
+                return;
+            }
+
+            int count = reader.ReadInt32();
+            if (count < 0 || count > 100_000)
+            {
+                return;
+            }
+            for (int i = 0; i < count; i++)
+            {
+                ulong actor = reader.ReadUInt64();
+                ulong target = reader.ReadUInt64();
+                bool needsKidnapRoll = reader.ReadBoolean();
+                _loadedJobIntents.Add(
+                    (new LastingId(actor), new LastingId(target), needsKidnapRoll));
+            }
+        }
+        catch (Exception exception) when (exception is EndOfStreamException or IOException)
+        {
+            _loadedJobIntents.Clear();
+        }
+    }
+
+    private void RestorePermanentFeedIntents(World world)
+    {
+        if (_loadedJobIntents.Count == 0)
+        {
+            return;
+        }
+
+        foreach ((LastingId actorLasting, LastingId targetLasting, bool needsKidnapRoll) in _loadedJobIntents)
+        {
+            CharacterId actorId = world.LastingIds.Find(actorLasting);
+            CharacterId targetId = world.LastingIds.Find(targetLasting);
+            if (actorId.IsNone
+                || targetId.IsNone
+                || !world.Characters.TryResolveNext(actorId, out int slot)
+                || world.Characters.Cold(slot) is not { } actor)
+            {
+                continue;
+            }
+
+            // Meitou's mod-job save keys restore the job's type and list
+            // position but drop a character target. Reattach the target and
+            // its Kidnap-roll flag from our sidecar when the row is still in
+            // the user's job list.
+            for (int i = 0; i < actor.Jobs.Count; i++)
+            {
+                PermaJob job = actor.Jobs[i];
+                if (job.Type != Row
+                    || (!job.Character.IsNone && !job.Character.Equals(targetId)))
+                {
+                    continue;
+                }
+
+                if (job.Character.IsNone)
+                {
+                    actor.Jobs[i] = job with { Character = targetId };
+                }
+                _jobIntents[(actorId, targetId)] =
+                    new PermanentFeedIntent(targetId, needsKidnapRoll, actorLasting, targetLasting);
+                DecisionSystem.Request(actor);
+                break;
+            }
+        }
+        _loadedJobIntents.Clear();
+    }
+
+    private void QueueFeedJob(World world, StartFeedCommand command)
     {
         if (!world.Characters.TryResolveNext(command.Actor, out int actorSlot)
             || !world.Characters.TryResolveNext(command.Target, out int targetSlot))
@@ -268,20 +510,259 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             return;
         }
 
-        _lastEvent = FormattableString.Invariant(
-            $"start-requested:actor={command.Actor};target={command.Target}");
-        Vector3 targetPoint = world.Characters.Next[targetSlot].Position;
-        var request = new TaskRequest(CharacterTask.GoTo, Row, TaskSource.Order)
+        if (command.Permanent)
         {
-            Target = command.Target,
+            QueuePermanentFeedJob(world, actor, command.Target, command.NeedsKidnapRoll);
+            return;
+        }
+
+        QueueOneShotFeed(world, actorSlot, targetSlot, actor, command.Target, command.NeedsKidnapRoll);
+    }
+
+    private void QueueOneShotFeed(
+        World world,
+        int actorSlot,
+        int targetSlot,
+        CharacterCold actor,
+        CharacterId targetId,
+        bool needsKidnapRoll)
+    {
+        if (_oneShots.TryGetValue(actor.Id, out OneShotFeed? existing))
+        {
+            if (existing.Intent.Target.Equals(targetId))
+            {
+                _lastEvent = FormattableString.Invariant(
+                    $"start-requested:already-queued;actor={actor.Id};target={targetId}");
+                DecisionSystem.Request(actor);
+                return;
+            }
+
+            if (_active.TryGetValue(actorSlot, out ActiveFeed? active) && active.OneShot)
+            {
+                Finish(world, actorSlot, "retargeted");
+            }
+            else
+            {
+                RemoveOneShot(world, actor.Id);
+            }
+        }
+
+        var order = new OrderEntry(Row, this)
+        {
+            Target = targetId,
+            Point = world.Characters.Next[targetSlot].Position,
+            Detail = needsKidnapRoll,
+        };
+        _oneShots[actor.Id] = new OneShotFeed(new FeedIntent(targetId, needsKidnapRoll), order);
+        actor.SecondList.Add(order);
+        _lastEvent = FormattableString.Invariant(
+            $"feed-order-queued:actor={actor.Id};target={targetId}");
+        DecisionSystem.Request(actor);
+    }
+
+    private void QueuePermanentFeedJob(
+        World world,
+        CharacterCold actor,
+        CharacterId targetId,
+        bool needsKidnapRoll)
+    {
+        // Job-list insertion/removal is the user's: only Shift + Feed adds
+        // this permanent entry, and nothing in the mod removes it later.
+        int index = FeedJobIndex(actor, targetId);
+        if (index < 0)
+        {
+            actor.Jobs.Add(PermaJob.OfCharacter(Row, targetId));
+            Orders.SetJobs(actor, true);
+            index = FeedJobIndex(actor, targetId);
+        }
+        if (index < 0)
+        {
+            _lastEvent = "start-rejected:could-not-add-feed-job";
+            return;
+        }
+
+        LastingId actorLasting = world.LastingIds.GetOrGive(actor.Id);
+        LastingId targetLasting = world.LastingIds.GetOrGive(targetId);
+        _jobIntents[(actor.Id, targetId)] =
+            new PermanentFeedIntent(targetId, needsKidnapRoll, actorLasting, targetLasting);
+        _lastEvent = FormattableString.Invariant(
+            $"feed-job-queued:actor={actor.Id};target={targetId}");
+        DecisionSystem.Request(actor);
+    }
+
+    private void BeginFeedTask(World world, int actorSlot, CharacterId target, bool needsKidnapRoll, int job)
+    {
+        if (!world.Characters.TryResolveNext(target, out int targetSlot)
+            || world.Characters.Cold(actorSlot) is null
+            || world.Characters.Cold(targetSlot) is null)
+        {
+            _lastEvent = "start-rejected:missing-character";
+            return;
+        }
+
+        Vector3 targetPoint = world.Characters.Next[targetSlot].Position;
+        var request = new TaskRequest(CharacterTask.GoTo, Row, TaskSource.Job)
+        {
+            Target = target,
             Point = targetPoint,
-            Detail = command.NeedsKidnapRoll,
+            Detail = needsKidnapRoll,
+            Job = job,
         };
         StartResult result = TaskStart.Start(world, actorSlot, request);
         if (result != StartResult.Started)
         {
-            _lastEvent = FormattableString.Invariant($"start-refused:{result};target={command.Target}");
+            _lastEvent = FormattableString.Invariant($"start-refused:{result};target={target}");
         }
+    }
+
+    private DecisionCheck FeedJobCanRun(World world, int slot, int k)
+    {
+        System.Threading.Interlocked.Increment(ref _jobChecks);
+        CharacterTable characters = world.Characters;
+        CharacterCold? cold = characters.Cold(slot);
+        if (cold is null
+            || k < 0
+            || k >= cold.Jobs.Count
+            || cold.Jobs[k].Type != Row)
+        {
+            return DecisionCheck.No("not a Feed job");
+        }
+
+        CharacterId actorId = characters.IdOf(slot);
+        CharacterId targetId = cold.Jobs[k].Character;
+        if (targetId.IsNone
+            || !_jobIntents.TryGetValue((actorId, targetId), out PermanentFeedIntent? intent))
+        {
+            return DecisionCheck.No("no Feed intent");
+        }
+
+        RunningTask? running = cold.Running;
+        if (running is not null
+            && running.Source == TaskSource.Job
+            && running.Row == Row
+            && running.Job == k
+            && running.Runs((CharacterTask)characters.Next[slot].Task))
+        {
+            return DecisionCheck.Runs;
+        }
+
+        if (cold.InCombat || cold.Fleeing || cold.IsImprisoned || cold.Gunning is not null)
+        {
+            return DecisionCheck.No("busy");
+        }
+
+        if (!IsActorFeedable(cold, cold.Medical))
+        {
+            return DecisionCheck.No("actor cannot feed now");
+        }
+
+        if (!characters.TryResolveNext(targetId, out int targetSlot)
+            || characters.Cold(targetSlot) is not { } target
+            || target.Medical is not { } targetMedical
+            || !IsEligibleTarget(world, slot, targetSlot, target, targetMedical, out _))
+        {
+            return DecisionCheck.No("target not eligible");
+        }
+
+        return DecisionCheck.Run;
+    }
+
+    private void FeedJobStart(World world, int slot, int k)
+    {
+        CharacterCold? cold = world.Characters.Cold(slot);
+        if (cold is null || k < 0 || k >= cold.Jobs.Count || cold.Jobs[k].Type != Row)
+        {
+            return;
+        }
+
+        CharacterId actorId = world.Characters.IdOf(slot);
+        CharacterId targetId = cold.Jobs[k].Character;
+        if (targetId.IsNone
+            || !_jobIntents.TryGetValue((actorId, targetId), out PermanentFeedIntent? intent))
+        {
+            return;
+        }
+
+        RunningTask? running = cold.Running;
+        if (running is not null
+            && running.Source == TaskSource.Job
+            && running.Row == Row
+            && running.Job == k
+            && running.Runs((CharacterTask)world.Characters.Next[slot].Task))
+        {
+            return;
+        }
+
+        _jobStarts++;
+        BeginFeedTask(world, slot, intent.Target, intent.NeedsKidnapRoll, k);
+    }
+
+    private void FeedJobStop(World world, int slot, int k)
+    {
+        CharacterCold? cold = world.Characters.Cold(slot);
+        if (cold is null || k < 0 || k >= cold.Jobs.Count || cold.Jobs[k].Type != Row)
+        {
+            return;
+        }
+
+        CharacterId targetId = cold.Jobs[k].Character;
+        if (_active.TryGetValue(slot, out ActiveFeed? active)
+            && !active.OneShot
+            && active.Target.Equals(targetId))
+        {
+            Finish(world, slot, "job-stopped");
+        }
+    }
+
+    OrderCheck IOrderOwner.CanRun(World world, int slot, OrderEntry order)
+    {
+        CharacterId actorId = world.Characters.IdOf(slot);
+        if (!_oneShots.TryGetValue(actorId, out OneShotFeed? shot)
+            || !ReferenceEquals(shot.Order, order))
+        {
+            return OrderCheck.Gone;
+        }
+
+        CharacterCold? actor = world.Characters.Cold(slot);
+        if (!IsActorFeedable(actor, actor?.Medical)
+            || actor is null
+            || actor.InCombat
+            || actor.Fleeing
+            || actor.IsImprisoned
+            || actor.Gunning is not null)
+        {
+            return OrderCheck.Blocked();
+        }
+
+        if (!world.Characters.TryResolveNext(shot.Intent.Target, out int targetSlot)
+            || world.Characters.Cold(targetSlot) is not { } target
+            || target.Medical is not { } targetMedical
+            || !IsEligibleTarget(world, slot, targetSlot, target, targetMedical, out _))
+        {
+            return OrderCheck.Gone;
+        }
+
+        return OrderCheck.Run;
+    }
+
+    void IOrderOwner.Start(World world, int slot, OrderEntry order)
+    {
+        CharacterId actorId = world.Characters.IdOf(slot);
+        if (!_oneShots.TryGetValue(actorId, out OneShotFeed? shot)
+            || !ReferenceEquals(shot.Order, order))
+        {
+            return;
+        }
+
+        BeginFeedTask(world, slot, shot.Intent.Target, shot.Intent.NeedsKidnapRoll, job: -1);
+    }
+
+    bool IOrderSteps.Between(World world, int slot, OrderEntry order)
+    {
+        return _active.TryGetValue(slot, out ActiveFeed? feed)
+            && feed.OneShot
+            && _oneShots.TryGetValue(world.Characters.IdOf(slot), out OneShotFeed? shot)
+            && ReferenceEquals(shot.Order, order);
     }
 
     private void Started(World world, int actorSlot, in TaskRequest request)
@@ -291,6 +772,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         {
             StartTick = world.Tick,
             NeedsKidnapRoll = request.Detail is true,
+            OneShot = request.Job < 0,
         };
         _active[actorSlot] = feed;
         _started++;
@@ -319,6 +801,10 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         ClearFeedingClip(world, actorSlot, feed);
         _lastEvent = FormattableString.Invariant(
             $"ended:{reason};why={why};tick={world.Tick};blood={_lastBlood:F4}");
+        if (reason != TaskEnd.Replaced && feed.OneShot)
+        {
+            RemoveOneShot(world, feed.Actor);
+        }
     }
 
     private void UpdateApproach(
@@ -362,10 +848,18 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             return;
         }
 
-        var request = new TaskRequest(CharacterTask.GoTo, Row, TaskSource.Order)
+        int feedJob = feed.OneShot ? -1 : FeedJobIndex(actor, feed.Target);
+        if (!feed.OneShot && feedJob < 0)
+        {
+            Finish(world, actorSlot, "feed-job-removed");
+            return;
+        }
+
+        var request = new TaskRequest(CharacterTask.GoTo, Row, TaskSource.Job)
         {
             Target = feed.Target,
             Point = targetHot.Position,
+            Job = feedJob,
         };
         ((ITaskHandler)movement).Start(world, actorSlot, request);
         actor.WalkEnd = WalkEnd.None;
@@ -431,11 +925,26 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         MovementSystem? movement = world.SystemOf<MovementSystem>();
         if (movement is not null)
         {
-            var idle = new TaskRequest(CharacterTask.Idle, Row, TaskSource.Order)
+            int feedJob = feed.OneShot ? -1 : FeedJobIndex(actor, feed.Target);
+            if (!feed.OneShot && feedJob < 0)
+            {
+                Finish(world, actorSlot, "feed-job-removed");
+                return;
+            }
+
+            var idle = new TaskRequest(CharacterTask.Idle, Row, TaskSource.Job)
             {
                 Target = feed.Target,
+                Job = feedJob,
             };
             ((ITaskHandler)movement).Start(world, actorSlot, idle);
+            CharacterCold? current = world.Characters.Cold(actorSlot);
+            if (current?.Running is { } running
+                && running.Row == Row
+                && running.Source == TaskSource.Job)
+            {
+                current.Running = running with { Task = CharacterTask.Idle };
+            }
         }
 
         bool feedingIsCriminal = MarkAssault(world, actorSlot, targetSlot, target);
@@ -655,6 +1164,10 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         {
             _lastEvent = FormattableString.Invariant($"finished:why={why};tick={world.Tick};blood={_lastBlood:F4}");
         }
+        if (feed.OneShot)
+        {
+            RemoveOneShot(world, feed.Actor);
+        }
     }
 
     private void RemoveWithoutEnding(World world, int actorSlot, string why)
@@ -663,6 +1176,10 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         {
             ClearFeedingClip(world, actorSlot, feed);
             _lastEvent = $"removed:{why}";
+            if (feed.OneShot)
+            {
+                RemoveOneShot(world, feed.Actor);
+            }
         }
     }
 
@@ -710,6 +1227,18 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         float dx = a.X - b.X;
         float dz = a.Z - b.Z;
         return MathF.Sqrt((dx * dx) + (dz * dz));
+    }
+
+    private sealed class FeedJobSource(VampireFeedSystem owner) : IJobSource
+    {
+        public DecisionCheck CanRun(World world, int slot, int k) =>
+            owner.FeedJobCanRun(world, slot, k);
+
+        public void Start(World world, int slot, int k) =>
+            owner.FeedJobStart(world, slot, k);
+
+        public void Stop(World world, int slot, int k) =>
+            owner.FeedJobStop(world, slot, k);
     }
 
     private sealed class Handler(VampireFeedSystem owner) : ITaskHandler

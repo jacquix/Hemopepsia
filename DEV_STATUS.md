@@ -1,19 +1,19 @@
 # Hemopepsia — Developer Status
 
-> **Snapshot:** 2026-12-28
+> **Snapshot:** 2026-12-29
 > **Phase:** full implementation plus daytime sun exposure, the creation note, Vampirism and the feeding animation in code; build, tests and headless load check green; in-game verification pending.
 
 ## Current state
 
 - Local Git checkout on `main`; `origin` is the public GitHub repository
   `jacquix/Hemopepsia`.
-- Code mod pinned to Meitou **0.56.0** (`Meitou.References` 0.56.0,
-  `gameVersion >=0.56.0 <0.57.0`, `apiVersion` 11).
-- Current mod release version: **0.1.1** (D30; see
-  `release/Hemopepsia-0.1.1.zip`).
+- Code mod pinned to Meitou **0.58.0** (`Meitou.References` 0.58.0,
+  `gameVersion >=0.58.0 <0.59.0`, `apiVersion` 11).
+- Current mod release version: **0.1.3** (D33; archive rebuilt for Meitou 0.58.0 in D34; see
+  `release/Hemopepsia-0.1.3.zip`).
 - The shared per-user SDK is `[Meitou shared folder]\dotnet\dotnet.exe`;
-  the shared Meitou v0.56.0 docs snapshot (118 files) is at
-  `[Meitou shared folder]\docs\v0.56.0\`.
+  the shared Meitou v0.58.0 docs snapshot (119 files) is at
+  `[Meitou shared folder]\docs\v0.58.0\`.
 - `HemopepsiaMod` implements `IMod` and `IModDataPhase`. The production code
   implements all planning phases: organic vampire race clones, the shared
   start prompt with a creation-only clone allowlist, skin-tone locking, food
@@ -523,7 +523,7 @@ staged. No history rewrite or secret removal was necessary. Added the
 
 Added a directly downloadable, install-ready build to the repository:
 
-- `release/Hemopepsia-0.1.1.zip` contains one top-level `Hemopepsia/` folder
+- `release/Hemopepsia-0.1.3.zip` contains one top-level `Hemopepsia/` folder
   with the manifest, `.mod` stub, Release `Hemopepsia.Meitou.dll` and
   `Hemopepsia.Core.dll`, and `witness_phrases.txt` (five entries).
 - Archive entries use portable forward-slash names. Extracting into a Meitou
@@ -531,9 +531,9 @@ Added a directly downloadable, install-ready build to the repository:
   ready `Hemopepsia/` folder.
 - `scripts/package-release.ps1` builds the solution in Release, checks all
   five required files, and regenerates the version-named archive from the
-  manifest version. After the D30 0.1.1 rebuild the archive is 41,088 bytes;
-  its SHA-256 is
-  `85386b8c526e0893b385335b88519828aa72d4988f7d0edefd82e5c862a6b141`.
+  manifest version. After the D34 Meitou 0.58.0 rebuild the archive is 45,806
+  bytes; its SHA-256 is
+  `b9c7dbf620ace76f0691c951b57224018d30910dbdae825ac42138d0ee549e91`.
 - Verification extracted the archive into a clean temporary folder and ran
   `meitou-tools mod-check` against that extracted `Hemopepsia` folder for 120
   ticks: PASS. This checks the actual archive payload rather than only the
@@ -791,10 +791,159 @@ Two small gameplay changes, released as **0.1.1**:
   archive: 41,088 bytes, SHA-256
   `85386b8c526e0893b385335b88519828aa72d4988f7d0edefd82e5c862a6b141`.
 
+## D31 — Local-only implementation delivery rule
+
+The user set a new workflow rule, recorded in `AGENTS.md`: after new
+implementations, update only files on this local computer — the workspace and
+the deployed mod when applicable. Do not create a git commit or push to GitHub
+unless the user explicitly requests it. Finished implementations are therefore
+expected to remain as uncommitted local changes.
+
+This was a process-only rule change. It did not alter mod source, the
+manifest, the release version or the archive at that point; the release
+remained **0.1.1** until D32.
+
+## D32 — 0.1.2: Feed as a real mod job
+
+**Superseded for manual Feed by D33:** D32 added the permanent job list row
+for every right-click Feed. D33 keeps the job route only for Shift+right-click
+permanent assignment and moves the normal one-shot action to the hidden
+second-list order path.
+
+The Feed action now uses the supported Meitou job route instead of a bare
+task start with `TaskSource.Order` provenance:
+
+- The right-click `StartFeedCommand` validates the target and stores a
+  per-actor `FeedIntent` (target and Kidnap-roll flag). It inserts a
+  `PermaJob.OfCharacter(Row, target)` for row 1000 at the front of the actor's
+  `Jobs` list and requests a decision. The previous direct `TaskStart.Start`
+  call is gone.
+- `VampireFeedSystem` implements `IChooserOwner`. Its `Register` calls
+  `ChooserRegistry.Jobs(Row, IJobSource)`. `CanRun` is a read-only eligibility
+  check and returns `DecisionCheck.Runs` for the active Feed job; `Start`
+  launches the approach/feeding task with `TaskSource.Job` and the current job
+  index; `Stop` cancels. `AddJobType(Row, "Feed")` was already registered, so
+  `AiSystem.ActivityText` now finds the name `Feed` through `ModJobText`.
+- Both the approach `GoTo` and in-place `Idle` requests use `TaskSource.Job`
+  and the current job index. Switching from GoTo to Idle also updates
+  `RunningTask.Task`; without that sync the job source saw `Runs == false`,
+  restarted Feed every decision, and logged many starts. The fixed live run
+  recorded one `jobStarts`, `started=1` and `completed=1` after 1,220 stepped
+  ticks.
+- `TaskEnd.Replaced` drops only the active task/clip. The intent and Feed job
+  remain so feed can resume after higher-priority combat/orders finish.
+  `Done`, `Stopped`, actor/target loss, invalidity or removal of the job clear
+  both. Job insertion/removal adjusts a running job provenance index.
+- Manual Feed still requires the Jobs switch, as with any normal job. The
+  background NPC hunger director and automatic NPC vampire feeding were
+  discussed in planning only and are not implemented in this change; existing
+  `IsPlayer` gates remain for the manual player action.
+- `Ready` removes stale Feed jobs because active feed state and intents are
+  transient and not saved. `hemo-debug-status` now reports `intents`,
+  `jobChecks`, `jobStarts` and `selected.activity` for verification.
+- Live headless check on `[savegame]`: after the right-click-equivalent debug
+  command, `selected.activity` was `Feed`, `intents=1`, `jobChecks=2`,
+  `jobStarts=1`; after the 1,220-step drain, the target was dead,
+  `completed=1`, `credited=1`, `intents=0`, `jobChecks=164`, `jobStarts=1`,
+  and the death remained `BloodLoss` attributed to the feeder. This verifies a
+  stable single job run and the HUD label; a separate standard-job contender
+  was not injected in the harness, so non-preemption by lower-priority jobs
+  rests on the documented ordered job pass and the implementation.
+- Verification: clean Debug/Release builds, **85/85 tests**, 0.56.0 headless
+  `mod-check` (archive and installed), and live run above. Version is 0.1.2;
+  the 0.1.1 archive was superseded. Per D31, this implementation is local
+  only: no commit or push was made.
+
+## D33 — 0.1.3: manual Feed is a hidden one-shot order, permanent Feed is user-owned
+
+The user's 0.1.2 job-route behavior was corrected so the right-side jobs list
+is not touched by an ordinary right-click Feed:
+
+- **Manual (plain) Feed:** `StartFeedCommand` now creates a hidden one-shot
+  `OrderEntry` owned by `VampireFeedSystem` in `CharacterCold.SecondList`,
+  instead of adding a `PermaJob` to `CharacterCold.Jobs`. The second list is
+  the engine's hidden order-like task source (the jobs panel shows only
+  `Jobs`). `VampireFeedSystem` implements `IOrderOwner` and
+  `IOrderSteps.Between`; `PlayerOrders.SecondCheck`/`StartSecond` scores and
+  starts it through its owner. The task uses `TaskSource.Job` with `Job = -1`,
+  so `AiSystem.ActivityText` shows `Feed` through the registered mod-row name
+  without a job-list entry. `CanRun` yields while in combat, fleeing,
+  imprisoned or gunning. The second-list entry and one-shot intent are removed
+  on Done, Stopped, invalid target/actor, or when a new player order clears
+  the second list. `TaskEnd.Replaced` keeps them if the entry still exists.
+- **Permanent (Shift+right-click) Feed:** the UI reads `UiMenuContext.Shift`
+  when the action is chosen. `QueuePermanentFeedJob` appends a `PermaJob` for
+  row 1000 with the target to the end of the actor's `Jobs` list (duplicates
+  for the same target are not added), enables Jobs, and records its intent.
+  `IJobSource.CanRun`/`Start`/`Stop` run it through the ordinary job pass with
+  its real job index. The mod never inserts another permanent row nor removes
+  one: completion, Stop, target death or invalidity leave the visible `Feed`
+  row for the user to remove/reorder. Removing the row in the UI drops the
+  matching intent on the next slow tick (and cancels an active feed for it).
+  The Jobs switch still gates permanent jobs, as for other jobs.
+- **Persistence:** Meitou's mod-job save keys keep type/list position but drop
+  a character target. `VampireFeedSystem` now implements `IModSaveData`,
+  storing each permanent target and Kidnap-roll flag keyed by actor/target
+  `LastingId`. `IWorldReady` reattaches the target to the still-existing saved
+  Feed row and requests a decision; it never recreates a missing row. The
+  one-shot second-list entry is intentionally not persisted (normal player
+  orders/second-list entries are not saved either).
+- **Provenance fix retained:** permanent jobs and the hidden one-shot both use
+  the actual current job index (or -1 for no visible job) through approach and
+  feeding. The GoTo→Idle transition still updates `RunningTask.Task` so the
+  source reports `Runs` instead of restarting Feed on each decision.
+- `hemo-debug-status` now additionally reports `oneShots` and
+  `selected.feedJobs` (count of row-1000 rows in the selected snapshot's Jobs).
+  `hemo-debug-feed <target> [permanent]` exercises both routes.
+- Live headless checks on `[savegame]`:
+  - Manual: `selected.activity=Feed`, `intents=0`, `oneShots=1`,
+    `selected.feedJobs=0`, `jobChecks=0`, `jobStarts=0` at start; after 1,220
+    stepped ticks `active=0`, `completed=1`, `credited=1`, `oneShots=0`,
+    `selected.feedJobs=0`, death still `BloodLoss` credited to the feeder.
+  - Shift/permanent: `selected.activity=Feed`, `intents=1`, `oneShots=0`,
+    `selected.feedJobs=1`, `jobChecks=2`, `jobStarts=1` at start; after the
+    same drain `completed=1`, `credited=1`, `selected.feedJobs=1`,
+    `jobChecks=165`, `jobStarts=1` — the row remains in the user's list after
+    completion, as required. The save/load sidecar path compiled and is in the
+    archive but was not separately exercised in the live harness.
+- Verification: clean Debug/Release builds, **85/85 tests**, 0.56.0 headless
+  `mod-check` on the new archive and installed build, and the live checks
+  above. Version is **0.1.3**; the 0.1.2 archive was superseded. Per D31 this
+  is local only: no commit or push was made.
+
+## D34 — Adopt Meitou 0.58.0 without changing the mod version
+
+Updated the project and manifest to Meitou **0.58.0**:
+
+- `Meitou.References` is now 0.58.0 and `gameVersion` is
+  `>=0.58.0 <0.59.0`. The 0.58.0 manual still reports code-mod API 11, so
+  `apiVersion` remains 11.
+- Synced the 119-file v0.58.0 docs snapshot and updated current pins, examples
+  and tool guidance; historical status records remain historical.
+- No new source changes were required for 0.58.0 beyond the uncommitted D33
+  Feed work already in the tree. The project builds clean against 0.58.0 and
+  the D33 task/order/job/death/modifier paths still behave in the runtime.
+- Verification: clean build, **85/85 tests**, `meitou-tools` 0.58.0 `mod-check`
+  on `[savegame]` for 120 ticks PASS, and both D33 live Feed scenarios rerun on
+  0.58.0: manual `Activity=Feed`, `oneShots=1→0`, `selected.feedJobs=0`,
+  `completed=1`, `credited=1`; permanent `Activity=Feed`,
+  `selected.feedJobs=1`, `intents=1`, `jobStarts=1`, `completed=1`,
+  `credited=1`, with the job row still present after completion.
+- **Mod version stays 0.1.3** under the user's new general rule: Meitou update
+  adoptions do not increment the mod version. The no-bump rule is recorded in
+  `AGENTS.md`; `ModIdentity.Version` and the manifest `version` were not
+  changed by this adoption. The same-named release archive was rebuilt against
+  0.58.0: 45,806 bytes, SHA-256
+  `b9c7dbf620ace76f0691c951b57224018d30910dbdae825ac42138d0ee549e91`.
+- Per the local-only rule, this adoption is not committed or pushed.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-29 | **D34 — Meitou 0.58.0 adoption.** Updated `Meitou.References` and manifest range to 0.58.x, synced the 119-file docs snapshot, verified clean build/tests, 0.58.0 mod-check and both Feed live routes. Per the user rule, the mod version remains 0.1.3; the same-named archive was rebuilt against 0.58.0. Local only. |
+| 2026-12-29 | **D33 — 0.1.3 hidden one-shot Feed; user-owned permanent Feed.** Manual Feed now uses a hidden second-list one-shot order with `TaskSource.Job`/`Job=-1` for the `Feed` HUD label and adds no `PermaJob`; Shift+Feed appends a user-owned permanent job that the mod never removes. Permanent target/flag is kept in an IModSaveData sidecar keyed by lasting ids. Version 0.1.3, 85/85 tests, rebuilt archive, live checks of both routes. |
+| 2026-12-29 | **D32 — 0.1.2 Feed as a real mod job.** Player Feed now queues a front-of-list Feed job with a persistent intent and an IJobSource contributor, uses `TaskSource.Job` throughout approach and feeding for the HUD's `Feed` goal, keeps the job/intent across task replacement so feeding resumes, and cleans it on completion/cancellation. Fixed the Idle transition to keep `RunningTask.Task` aligned. Bumped to 0.1.2, kept the 85-test suite green, rebuilt the archive and verified a live headless drain. Local only, not committed or pushed. |
 | 2026-12-28 | **D30 — 0.1.1 reach and full-hunger healing.** Raised Feed start reach from 3.0 to 4.0 units. A full Hunger bar now multiplies native healing rate by 10 through a character `BodyNumber.HealRate` modifier; the buff follows the live full/not-full state. Bumped version to 0.1.1, recorded the version rule, added four tests (85/85), rebuilt and verified the new archive. |
 | 2026-12-28 | **D29 — Lethal-drain killer attribution.** A living target fed to death now attributes the `BloodLoss` death to its player feeder before the native death observers run, setting `DefeatedBy` and the event's `Killer`; relations, squad memory and unique-kill state then follow the normal engine path. Verified live in headless play; four tests added (81/81) and the archive rebuilt. |
 | 2026-12-28 | **D28 — Meitou 0.56.0.** Updated `Meitou.References` and manifest range to 0.56.x, synced the 118-file docs snapshot, verified clean build/tests, reflection targets and 0.56.0 mod-check, and rebuilt the release archive. |

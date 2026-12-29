@@ -5,8 +5,8 @@
 > code.
 > Initial in-game feeding/Assault testing passed; bugfixing continues.
 > **Requirements:** `Hemo Wishlist.txt`.
-> **Basis:** the pinned Meitou v0.56.0 documentation and inspection of the
-> installed v0.56.0 runtime assemblies, with the earlier v0.51.0 and v0.53.0
+> **Basis:** the pinned Meitou v0.58.0 documentation and inspection of the
+> installed v0.58.0 runtime assemblies, with the earlier v0.51.0, v0.53.0 and v0.56.0
 > research revalidated for the upgrade. This is static investigation plus the noted
 > headless checks, not a full in-game proof of behaviour.
 
@@ -176,7 +176,7 @@ hunger, not as wiring the medical blood pool into the hunger display.
 - That gate is not assumed to cover every route. Manual inventory use, being
   fed by a squadmate, and any other direct feeding path need explicit tests.
   Blocking food must not stop a vampire from losing hunger or starving.
-- Player characters have no ordinary free-food floor in v0.56.0, so a player
+- Player characters have no ordinary free-food floor in v0.58.0, so a player
   vampire should not silently hover at a nourished floor. Captivity and
   squadmate-care paths still deserve coverage.
 - The display can remain the ordinary hunger bar. Feeding should raise its
@@ -247,6 +247,37 @@ agree with the game's existing Kidnap and medical paths.
 - Feed starts at a proximity radius of 4.0 distance units (raised from 3.0;
   an active feed keeps its extra 1.0 tolerance). This keeps the PC beside the
   target instead of requiring near-overlap.
+- **Feed follows Kenshi's one-shot versus permanent split.** Row 1000 is
+  claimed with `AddJobType(Row, "Feed")`; `VampireFeedSystem` implements
+  `IChooserOwner` and registers `ChooserRegistry.Jobs(Row, IJobSource)` for
+  permanent jobs.
+  - A plain right-click creates a hidden one-shot `OrderEntry` owned by
+    `VampireFeedSystem` in `CharacterCold.SecondList`, not in `Jobs`. It is
+    the engine's order-like second-list source, not shown by the jobs panel.
+    `VampireFeedSystem` implements `IOrderOwner` and
+    `IOrderSteps.Between`; `PlayerOrders.SecondCheck`/`StartSecond` starts it
+    with `TaskSource.Job`, `Job = -1`, so `AiSystem.ActivityText` falls back
+    from the invalid job index to the mod row's registered name **Feed**.
+    The second-list entry and its one-shot intent are removed on Done,
+    Stopped, target/actor invalidity or when a new order clears the second
+    list. `TaskEnd.Replaced` keeps them so the order can restart if still
+    present. `IOrderOwner.CanRun` yields while in combat, fleeing,
+    imprisoned or gunning.
+  - Shift+right-click (`UiMenuContext.Shift`) instead adds a `PermaJob` for
+    row 1000 with the target at the end of the actor's `Jobs` list and turns
+    Jobs on. `IJobSource.CanRun`/`Start`/`Stop` run it through the ordinary
+    job pass with the actual job index. The mod never inserts or removes
+    permanent Feed rows after that user action: completion, Stop, target
+    death, or invalidity leave the visible row for the user to remove or
+    reorder. Job-list insertion/removal is entirely user-driven.
+  - Both routes carry `TaskSource.Job` through approach and feed. The
+    transition from GoTo to Idle also updates `RunningTask.Task`; without it
+    the job source saw `Runs == false` and restarted Feed every decision.
+  - A permanent Feed row's character target is not kept by Meitou's mod-job
+    save keys, so the mod stores `(actor lasting id, target lasting id,
+    Kidnap-roll flag)` in its own `IModSaveData`; `IWorldReady` reattaches the
+    target to the still-existing job row. A missing row is never recreated.
+    One-shot second-list entries are intentionally transient.
 - **Full-hunger healing:** while a living Hemopepsia vampire's actual Hunger
   is full (3.0 on the bar's 0-3 scale), its `BodyNumber.HealRate` is multiplied
   by 10 through the character-scoped modifier table
@@ -260,9 +291,11 @@ agree with the game's existing Kidnap and medical paths.
   blood drain is unchanged.
 - The native `stop_movement` action (R by default) ends the running character
   task. Tie feeding to the task's `Start`/`End` lifecycle so this native stop
-  ends the feed through the normal path. Do not register a second default-R
-  key action; R already belongs to the game action. Going down, combat, losing
-  the target and task replacement use the same cleanup.
+  ends the feed through the normal path. A manual one-shot's hidden second-list
+  entry/intent is cleared; a user-owned permanent Feed row stays in the jobs
+  list. Do not register a second default-R key action; R already belongs to
+  the game action. Going down or losing the target ends the task the same way;
+  task replacement keeps the source so Feed can resume.
 
 **Rate, conversion and depletion**
 
@@ -537,13 +570,13 @@ entries but did not get a clean front-facing screenshot in that smoke session.
 - **API level:** the scaffolding manifest originally declared API 3. The
   Phase 0 spike build now uses later hooks (including `IModDataPhase`,
   `AddConsoleCommand` and `ITaskOwner`), so the manifest declares API 11 to
-  match the v0.56.0 runtime. Keep the declaration aligned with the surface
+  match the v0.58.0 runtime. Keep the declaration aligned with the surface
   actually used.
 - **Public surface versus runtime internals:** documented mod hooks are the
   first choice. Cloning/filtering, the native title dialog and some medical
   integration reach members beyond the documented mod extension surface
   (publicized runtime internals). Keep those behind narrow adapters and treat
-  them as pinned to 0.56.x, not as a stable public contract.
+  them as pinned to 0.58.x, not as a stable public contract.
 - **Persistence:** with the race id as the marker, no new persisted shape is
   planned, so no `DATA_SCHEMA.md` bump is expected for this design. Active
   feeding is transient. If a future decision adds per-character vampire

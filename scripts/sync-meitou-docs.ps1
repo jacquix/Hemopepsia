@@ -7,8 +7,8 @@
 #
 # Usage:
 #   pwsh ./scripts/sync-meitou-docs.ps1
-#   pwsh ./scripts/sync-meitou-docs.ps1 -Version 0.56.0
-#   pwsh ./scripts/sync-meitou-docs.ps1 -Version 0.56.0 -Repository VlcekM/MeitouClient
+#   pwsh ./scripts/sync-meitou-docs.ps1 -Version 0.58.0
+#   pwsh ./scripts/sync-meitou-docs.ps1 -Version 0.58.0 -Repository VlcekM/MeitouClient
 #
 # -Version defaults to the Meitou.References pin in the adapter project.
 # The GitHub tag is always v<Version>; downloads use the public GitHub API and

@@ -44,7 +44,7 @@ internal static class VampireUiCache
     }
 }
 
-internal sealed record StartFeedCommand(CharacterId Actor, CharacterId Target, bool NeedsKidnapRoll) : SimCommand;
+internal sealed record StartFeedCommand(CharacterId Actor, CharacterId Target, bool NeedsKidnapRoll, bool Permanent) : SimCommand;
 
 /// <summary>Offers the right-click Feed row only for a valid selection and target.</summary>
 internal sealed class VampireUiExtension : IUiExtension
@@ -74,12 +74,11 @@ internal sealed class VampireUiExtension : IUiExtension
 
         CharacterId actorId = actor.Id;
         CharacterId targetId = target.Id;
-        long tick = context.Tick;
         string caption = VampireFeedPolicy.CaptionWithChance(needsKidnapRoll, target.KidnapChance);
         return
         [
             new UiMenuVerb(caption, () => context.Enqueue(
-                new StartFeedCommand(actorId, targetId, needsKidnapRoll) { Tick = tick })),
+                new StartFeedCommand(actorId, targetId, needsKidnapRoll, context.Shift) { Tick = context.Tick })),
         ];
     }
 

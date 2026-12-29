@@ -1,7 +1,7 @@
 # Hemopepsia
 
 Hemopepsia is an independent **Meitou code mod** for Kenshi, targeting Meitou
-**0.56.0** and code-mod API 11. The implementation described in `DESIGN.md` is
+**0.58.0** and code-mod API 11. The implementation described in `DESIGN.md` is
 in place in code; build, unit tests and a headless load check are green.
 Initial in-game feeding and Assault testing passed; continued in-game
 verification and bugfixing are in progress. The daytime vampire sun-exposure
@@ -11,8 +11,8 @@ kneeling `medic` placeholder animation on the actor.
 
 ## Requirements
 
-- Kenshi with MeitouClient **0.56.x**
-- The shared per-user .NET 11 SDK and Meitou v0.56.0 tools described in
+- Kenshi with MeitouClient **0.58.x**
+- The shared per-user .NET 11 SDK and Meitou v0.58.0 tools described in
   `SETUP.md`
 
 Meitou docs are cached per version in the shared Meitou folder; refresh them
@@ -36,7 +36,7 @@ With Meitou closed, from the repository root in Git Bash:
 Optional headless check from PowerShell:
 
 ```powershell
-.\scripts\verify-release.ps1 -Version 0.56.0 -Saves [savegame] -Label postdeploy -Installed
+.\scripts\verify-release.ps1 -Version 0.58.0 -Saves [savegame] -Label postdeploy -Installed
 ```
 
 The build copies the adapter and Core DLLs into `mod/Hemopepsia/`; deployment
@@ -46,7 +46,7 @@ there.
 
 ## Installable archive
 
-[`release/Hemopepsia-0.1.1.zip`](release/Hemopepsia-0.1.1.zip) is a ready-to-install
+[`release/Hemopepsia-0.1.3.zip`](release/Hemopepsia-0.1.3.zip) is a ready-to-install
 package. Extract it into `[Kenshi installation folder]\mods` (or the Meitou
 mods root chosen for the install), then enable **Hemopepsia** in the launcher.
 The archive contains one top-level `Hemopepsia/` folder with:
@@ -83,7 +83,8 @@ pwsh ./scripts/package-release.ps1
   (4.0-unit start radius), pickup-eligibility matching, Kidnap chance/failed
   reaction where applicable, blood-to-hunger transfer, depletion, the feeding
   `medic` placeholder animation, native Stop cleanup, standard Assault
-  reporting and lethal-drain kill credit.
+  reporting, lethal-drain kill credit, hidden one-shot Feed orders with a
+  named HUD goal, and user-owned permanent Feed jobs added only by Shift+Feed.
 - `src/Hemopepsia.Meitou/VampireFeedKillCreditPatch.cs` — death-report prefix
   that attributes a feeding kill to its player feeder before the game's native
   death observers run.
@@ -110,7 +111,7 @@ pwsh ./scripts/package-release.ps1
 - `src/Hemopepsia.Meitou/HemopepsiaCommands.cs` — local verification commands
   `hemo-debug-race`, `hemo-debug-feed` and `hemo-debug-status`.
 - `mod/Hemopepsia/meitou.json` — manifest (id `hemopepsia`, entry
-  `Hemopepsia.Meitou.HemopepsiaMod`, API 11, game range `>=0.56.0 <0.57.0`).
+  `Hemopepsia.Meitou.HemopepsiaMod`, API 11, game range `>=0.58.0 <0.59.0`).
 - `mod/Hemopepsia/witness_phrases.txt` — user-editable lines spoken by those
   witnesses.
 - `tests/Hemopepsia.Tests/` — identity, manifest, race-identity, target-policy,
