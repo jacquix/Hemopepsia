@@ -9,6 +9,13 @@
 > installed v0.58.0 runtime assemblies, with the earlier v0.51.0, v0.53.0 and v0.56.0
 > research revalidated for the upgrade. This is static investigation plus the noted
 > headless checks, not a full in-game proof of behaviour.
+> **Next roadmap (planning only, 2026-12-30):** see "Next large implementation
+> roadmap — autonomous feeding, multiple NPCs and Turning" below. No production
+> code was changed for that plan.
+> **Death-cause note (implemented 0.1.4, D37):** see "Lethal-feed death
+> cause: native enum versus a custom 'Fatal vampire bite'" below. The game's
+> `DeathCause` is a closed enum; the implemented overlay keeps the native
+> `BloodLoss` value and presents validated drain kills with the mod's label.
 
 ## Summary
 
@@ -26,7 +33,7 @@ wrong shape.
 Phases 1–6 and the sun-exposure, creation-note, Vampirism-skill,
 feeding-animation and red-eye features below are implemented in code. The production
 classes replace the Phase 0 probe names. The verified state at this point is:
-clean build, **85/85 unit tests**, and a headless `meitou-tools mod-check` on
+clean build, **86/86 unit tests**, and a headless `meitou-tools mod-check` on
 `[savegame]` for 120 ticks. The user's initial in-game test confirmed feeding and
 the Assault trigger work. The remaining work is the in-game verification and
 bugfixing pass.
@@ -564,6 +571,533 @@ entries but did not get a clean front-facing screenshot in that smoke session.
   applicable races, and skeleton/rig compatibility checks. The native
   pick-up/carry/drop sequence was investigated as an alternative but is not
   planned now.
+
+## Next large implementation roadmap — autonomous feeding, multiple NPCs and Turning (planning only)
+
+> **Status: planning only, 2026-12-30.** No production code, manifest, version
+> or archive was changed for this section. The runtime facts below were checked
+> against the pinned Meitou 0.58.0 docs and assemblies; the engine calls are
+> leads for spikes, not yet proven end-to-end.
+
+### Verdict at a glance
+
+| Feature | Feasibility | Recommended route | Main risk |
+| --- | --- | --- | --- |
+| Automatic feeding for inactive vampires | Feasible, medium | Reuse the hidden second-list one-shot order already built for manual Feed; add an automatic origin and a scanner | Deciding precedence against orders/jobs and handling failed walks without loops |
+| Multiple player-owned vampire NPCs | Mostly already supported; low risk | Treat `IsPlayer` as player-faction membership, not "the one PC"; add per-seat ownership and multi-actor tests | Selection and ownership assumptions in UI and command paths |
+| Turn dead NPC - menu, skill gate, hunger cost, race change | Feasible | Right-click command with serial revalidation; start with normal organic, non-unique NPCs | Correct strength/skill comparison and exact Hunger units |
+| "Create an identical new character, despawn the dead one" | Partly feasible, high risk | **Do not make this the first Turn implementation.** Prefer in-place race change + revive; keep a true spawn-copy as a later spike | No atomic clone-character API; inventory/stat/ownership/social state and unique tracking must be recreated |
+| Player-built coffin/grave as a requirement | Feasible as a gameplay gate; custom art is content work | First use a completed player-owned bed as the bier; add a custom buildable only after a data/art spike | A new buildable needs a building record, recipe/build-menu hooks and model/icon art |
+
+### Shared facts and rules for the next work
+
+- **Hunger units.** `MedicalState.Hunger` is 0..3 internally; the HUD shows
+  `(int)(Hunger * 100)`. "Below 220" therefore means `Hunger < 2.2f`, "full"
+  means `>= 3.0f` (`VampireFeedingRules.MaxHunger`), and a 50-point cost is
+  `0.5f`. `VampirismRules.FullHunger = 2.0f` is the *skill-bonus* tier and must
+  not be reused as the automatic-feed threshold.
+- **What "player-owned" means in Meitou.** `CharacterCold.IsPlayer` means "of
+  a human/player faction", not "the selected hero" (v0.58 `simulation.md`,
+  "Who the player is"). In a normal game it is true for every player-owned
+  recruit, so the existing `.IsPlayer` gates in Feed validation, Vampirism XP,
+  drain-kill credit, sun exposure and healing already include player-owned
+  NPCs. In multiplayer it includes every human faction, so ownership work must
+  use the seat/faction (`world.Players.SeatFor`, `PlayerState.Owns`) instead
+  of treating `IsPlayer` as "mine".
+- **What "active" means.** `world.Players.Selects(characterId)` is the
+  simulation-side "is this character selected by any seat" query; `PlayerState`
+  also exposes `Selection` per seat. In single-player the negative of
+  `Selects` matches "not the active character". Automation must be checked
+  against the current selection each slow tick; do not hard-code the UI's
+  "last selected is lead" rule (that rule belongs to right-click actions).
+- **No automatic permanent jobs.** The user's rule from D33 stands: only
+  Shift+right-click may add a permanent Feed row, and the user removes it.
+  Automatic feeding must not add a `PermaJob`; the existing hidden
+  `OrderEntry` in `CharacterCold.SecondList` is the natural carrier. It is not
+  shown in the jobs panel.
+- **Phases and state.** UI menu sources read snapshots on the host thread and
+  must stay cheap/read-only. All validation that mutates the world, target
+  selection, spawning, race changes and Hunger spending happen in a serial
+  system phase (`Inputs`/command handling or the slow world). Anything that
+  survives a save needs an explicit `IModSaveData`/hashed state; transient
+  automatic orders can be reevaluated after a load.
+
+### 1. Automatic feeding for inactive vampires
+
+**Assessment: feasible and comparatively small, because the hard task routing
+already exists.** D33's manual one-shot path starts a hidden
+`OrderEntry(Row, this)` in `SecondList`, drives it through
+`IOrderOwner`/`IOrderSteps`, and shows `Activity = Feed`. The automatic
+version should create the same kind of entry itself instead of waiting for a
+right-click.
+
+#### Proposed controller loop
+
+1. Run a bounded scanner in `SlowWorld` (for example every 15 ticks). For each
+   loaded player-side actor that is a living, feed-capable vampire:
+   skip if `world.Players.Selects(id)`, already feeding (active or queued),
+   in combat, fleeing, imprisoned, gunned, carried,
+   dead/unconscious, or holding a permanent Feed row; skip while a real
+   player order is queued (`cold.OrderQueue` non-empty).
+2. If `actor.Medical.Hunger >= 2.2f`, do nothing. The start threshold is
+   deliberately below full: once feeding starts it continues until full or
+   depletion. There is hysteresis (2.2 start, 3.0 stop), so it cannot thrash at
+   the boundary.
+3. Search loaded candidates within a configurable vicinity radius. There is no
+   engine definition of "vicinity"; a proposed default is **100 world units**
+   (horizontal XZ), with the constant and the radius in Core. Use the existing
+   `VampireFeedPolicy.IsEligibleTarget` / `VampireFeedSystem.IsEligibleTarget`
+   rules (organic, not friendly/player, blood remaining, valid dead/down/asleep
+   state), plus an automatic-only reservation check so two vampires cannot
+   claim the same victim. Choose the nearest by squared horizontal distance,
+   deterministic tie-break by character id/slot. Do not require line of sight
+   for v1. A walk failure must not immediately re-pick the same target in a
+   tight loop.
+4. Reserve the target, create an automatic one-shot (`OrderEntry` in
+   `SecondList`) and request a decision. Do not touch `Jobs`, do not add a
+   `PermaJob`, and do not use `StartFeedCommand` from an automatic path.
+   This means the feed competes as an order-like second-list source, not as a
+   visible job; `AiSystem.ActivityText` still shows `Feed` through the
+   existing row-name fallback.
+5. Existing `IOrderOwner.CanRun` yields while in combat/fleeing/imprisoned/
+   gunning; `PruneFeedIntents` already removes an order when its entry is
+   cleared, target/actor is invalid, or a new order clears `SecondList`.
+   Add: **if the actor becomes selected while its active feed is automatic,
+   cancel that automatic order and feed** so the player gets immediate control.
+   A user-issued order replaces the hidden entry; automation waits until the
+   real order queue is empty before trying again.
+6. During `UpdateFeeding`, after `VampireFeedingRules.AddHunger`:
+   if this feed is automatic and `IsFullHunger(actorMedical.Hunger)`, finish
+   with a dedicated reason ("hunger-full") **before** the normal depletion
+   check. Manual feeds keep their current "continue at full hunger" behaviour.
+   If the target depletes first, the existing `depleted` finish applies.
+   Cleanup releases the target claim and the hidden entry/intent.
+
+#### State and integration changes this implies
+
+- Give a one-shot an origin (manual vs automatic), for example
+  `FeedOrigin { ManualOrder, AutomaticOrder, PermanentJob }`, instead of
+  adding more booleans to `FeedIntent`. `ActiveFeed` needs the origin (or an
+  `Automatic` bit) from `Started`; the TaskRequest's `Detail` is already the
+  Kidnap-roll flag and should not be overloaded.
+- Keep automatic reservations in a serial map (target -> actor) separate from
+  `_active`; two scanning actors may both decide before their orders start.
+  Remove claims on finish, target loss, Stop and selection cancellation.
+  Manual one-shots and permanent jobs should win over automatic claims.
+- Per-actor throttling / cooldown and small failed-target blacklist (or retry
+  the next-nearest after a walk failure). Without it a dead-end target would
+  produce a fresh order every scan. These are runtime state only; after a
+  save/load, re-evaluate from Hunger and the current world.
+- An "auto target" is otherwise the same legal target definition as
+  right-click Feed: dead organic NPCs, living Down/asleep pick-ups, and
+  valid animals are currently legal. If the user wants only living unconscious
+  victims, add that as an explicit automatic-only filter; do not silently
+  change manual Feed eligibility.
+- Automatic feeding is not exempt from crime: the normal Assault/witness path
+  still runs, so an inactive vampire feeding in sight of witnesses can earn
+  the squad a bounty. Decide whether that is intended; the default is to let
+  the native consequences stand.
+- Debug/status additions for verification: per-actor auto state, current
+  claim, why it skipped, and counters for full-hunger stops vs depletions.
+
+#### Acceptance tests
+
+- One selected active vampire and two inactive player-faction vampires with
+  different Hunger: only the inactive ones start; selecting one cancels its
+  automatic feed.
+- Hunger 2.21 does nothing; 2.19 starts; after starting, feeding stops at 3.0
+  with a still-living partially drained target; a depleted target also stops
+  and cleans up. Manual feed still continues at full Hunger.
+- Two automatic vampires near one victim: one claims it; the other chooses a
+  different legal or no target. Removing a claim lets it retry.
+- No row-1000 `PermaJob` is added/removed by the automatic path; automatic
+  intent/claim counts return to zero after completion/cancel.
+- A right-click move order clears the automatic order and automation does not
+  fight the player's order queue. Combat/flee/carry/knockout also yield.
+- Invalid target, unreachable target, target unload/death and save/reload:
+  no stale active task, no repeated order churn, and automatic behavior
+  resumes from the reloaded Hunger without requiring new saved state.
+- Multi-target/crime check: a feeding in witness range still enters the
+  ordinary Assault path; no second death/crime path is introduced.
+
+### 2. Priming the vampire systems for multiple player-owned NPCs
+
+**Assessment: largely ready; this is a test/refactor milestone, not a new
+simulation feature.** `VampireFeedSystem` already keeps per-actor active
+feeds, per-actor one-shot orders, per-actor/per-target permanent intents,
+pending kill credits keyed by victim, and its sidecar records actor and
+target `LastingId`s. `VampirismSystem`'s skill/XP accounting, the sun system,
+full-hunger healing and witness remarks already execute per character; the
+`.IsPlayer` gates include player-faction NPCs as explained above.
+
+The main audit points:
+
+- Do not use `IsPlayer` as a synonym for "the active hero". Keep the raw
+  predicate where "player-side human faction" is intended, and add clearly
+  named helpers for ownership/selection:
+  `IsPlayerOwned(world, slot)` (seat/faction ownership; in single-player this
+  agrees with `IsPlayer`) and `IsSelected(world, id)` (`world.Players.Selects`).
+- Right-click actions are intentionally based on the selection lead. For Turn
+  and any new action, define which selected actor is the caster (simplest:
+  exactly one eligible living player-side vampire) rather than assuming seat
+  zero or one global PC. Feed/Turn command validation should carry/verify the
+  actor's faction/seat.
+- Run down the few player-specific checks: Feed command validation
+  (`VampireFeedSystem.QueueFeedJob`), drain-credit and Vampirism award gates,
+  `VampireUiExtension` lead selection, witness remarks, sun/heal systems. The
+  expected result is no behaviour change in single-player, only added tests
+  and explicit multi-seat ownership.
+- Add fixtures with at least three same-faction vampire characters and two
+  targets: simultaneous feeding, independent Hunger/Blood/Hunger-growth,
+  XP/ledger attribution to the correct feeder, no cross-actor cooldown or
+  claim leaks, and save/load of multiple permanent Feed intents.
+- Verify that `SpawnIntoPlayerSquad`-created / recruited vampire NPCs get the
+  Vampirism skill, the skill's stat modifiers, red-eye look and feed UI just
+  as the starting PC does. (`IsPlayer` already covers them; this is a test,
+  not an assumption.)
+
+This is the foundation for the automation layer: automatic feeding should be
+just another per-character intent while all existing player-command rules
+keep working for any player-owned actor.
+
+### 3. Turning dead NPCs into vampires
+
+**Assessment: the rule, menu entry, race substitution and cost are feasible.
+The literal "new identical character + despawn old character" is the risky
+part and should not be the first delivery.** The engine has no single
+documented "clone this character" API. It does expose the pieces for a
+clone-and-replace (new player-squad character, stat arrays, look copy,
+inventory copy and low-level removal), but each piece has ownership and
+lifecycle side effects. An in-place rescue of the same character preserves the
+requested stats, appearance and inventory more reliably and is the recommended
+v1.
+
+#### Recommended v1: in-place Turn, not spawn-copy
+
+The target character stays the same runtime character, so its name, stats,
+skills, parts, inventory, equipment and history are not reconstructed. The
+mod changes its race to the matching vampire clone and brings it back alive.
+
+1. **UI.** Register a right-click "Turn" row with
+   `AddCharacterMenuVerbs`. Show it only for a dead, non-vampire organic target
+   when exactly one selected living player-side vampire is a plausible caster
+   (or grey it with a reason). The menu source reads only snapshots; it must
+   not inspect/mutate the world. A skill/Hunger/furniture check shown in the
+   menu is a convenience; the serial command revalidates everything.
+2. **Eligibility (serial).** Target: `Medical.Dead`, organic humanoid with a
+   clone race, not `IsPlayer`/same faction, not already vampire, not carried
+   or otherwise inaccessible; start with ordinary non-unique NPCs only.
+   Actor: living, player-owned vampire, not down/carried, in interaction reach
+   of the target; enough Hunger (proposed: require at least 0.5 = 50 HUD
+   points), and the target's effective `Strength` must be **strictly lower**
+   than the actor's effective Vampirism skill level. Use one pure Core rule
+   with tests for the equal boundary and both failure sides. Keep the source
+   of each effective value documented.
+3. **Furniture gate.** Require a completed, player-owned ritual bier in reach
+   of the corpse and caster; see the furniture section below. This is a
+   gameplay prerequisite, not something the engine needs to perform an
+   in-place race change. Place the dead body next to/on the bier manually for
+   v1; carrying a corpse there as part of the action is a later task.
+4. **Commit, serially and once.** Recheck; then spend `0.5f` Hunger, change the
+   race/look to the corresponding vampire clone **while keeping existing
+   stats and medical state**, revive the body, and add the now-living target to
+   the caster's player squad. `PopulationSystem.JoinPlayerSquad` is the
+   documented "living character joins a player squad" operation (it handles
+   the faction/squad join and the player-side life; respect its caps, and
+   preflight them so no Hunger is spent on a refused join). Compute/redo the
+   validated change only after the preflight and verify after the join; do not
+   charge on a failure. The target keeps its `LastingId` and identity; there
+   is no duplicate body and no low-level `CharacterTable.Remove` call.
+5. **Follow-up state.** Player-owned `IsPlayer` becomes true through the
+   squad join; clear any stale AI/order/job selection that would make the
+   revived character keep hunting its former squad. Decide explicitly what
+   happens to prior crimes/bounties/relationships (in-place keeps them unless
+   cleared). Exclude unique/boss characters until their `UniqueCharacters`
+   bookkeeping and respawn rules have been tested; a true clone of a claimed
+   unique is refused by `SpawnIntoPlayerSquad` anyway.
+
+**Runtime pieces for the spike (all confirmed to exist in 0.58.0; not yet
+run as a Turn test):**
+
+- `CharacterEditing.ApplyAppearance(..., proposedRace: cloneRecord,
+  keepMedical: true)` / its private `SwitchRace` is the race-change path. The
+  decompiled `SwitchRace` assigns the new `RaceData`, keeps an existing
+  `CharacterStats` object if present, and calls `MedicalState.SetRaceParts`
+  when `keepMedical` is true; `SwitchRace` also updates footprint/walk speed.
+  This is why in-place can preserve stats unlike a fresh spawn.
+  `CharacterAppearance.CopyFull` can preserve the look if rebuilding it is
+  needed; the race clone is a copy of the original race, so normal human /
+  Scorchlander / Shek / Hiver looks have a corresponding target.
+- `MedicalState.Resuscitate(ref MedicalContext)` revives; `BodySystem.ContextOf`
+  builds the context. This is an internal/unpublicized path, so prove it on a
+  headless dead NPC before building UI around it.
+- `PopulationSystem.JoinPlayerSquad(world, character, squadId)` moves a living
+  non-player character into a player squad and handles caps/leader. Check
+  slave/cage/carried edge cases and exclude them initially.
+- Clones exist only for races the current catalog accepted (organic, playable,
+  has editor limits, referenced by a race group). Skeletons/robots, animals
+  and unlisted races have no corresponding clone; mark them unavailable
+  rather than inventing a race.
+
+#### If a literal new-character copy is required later
+
+The route is technically present but is a **research spike, not a v1 promise**:
+
+- `PopulationSystem.SpawnIntoPlayerSquad(world, squadId, recordId, at,
+  SpawnOptions)` creates a fresh actor and adds it to a player squad, but it
+  rolls a fresh look/body/starting items by design. `ISpawnCustomizer` covers
+  race/gender/appearance/age at spawn, not arbitrary stats/inventory; it is
+  also called on population background threads, so it is the wrong place for
+  per-corpse copying.
+- The runtime has `CharacterStats.SaveValues` / `CharacterStats.FromValues`,
+  `XpRate` and `SkillXpRates`; `CharacterAppearance.CopyFull` and
+  `Inventory.Copy` / `ItemInstance.Copy`. These could populate a spawned
+  character after birth, then `BindExperience` must be re-established.
+- Still to prove/own: equipment slot and worn-item binding after an inventory
+  copy, nested bags and item pile/quantity/quality/stolen state, traits and
+  mod skill data, limb/health state, active effects, faction/squad/relationship
+  history, bounties and witness memory, unique claim, and what happens to the
+  old body. `CharacterTable.Remove(id)` only removes the table slot (and
+  notifies watchers); it is not a transaction that migrates those systems.
+  `CharacterWatch` observers can refuse a removal.
+- Spawn can fail for caps, an unwalkable point or an already-claimed unique.
+  The old body cannot safely be removed until the copy is fully built, and a
+  rollback would have to remove the partial new character. This is much more
+  failure surface than in-place conversion.
+- True new-actor cloning also changes identity (`LastingId`), memories and
+  every mod sidecar keyed by the old id. Keeping the dead actor alive and
+  spawning a duplicate creates two bodies and is unacceptable; despawning the
+  old one makes it irreversible.
+
+Defer this route unless product requirements specifically need a new identity
+rather than "the dead NPC comes back as a vampire with the same stats,
+appearance and inventory". If deferred, in-place gives the observable result
+with less risk.
+
+#### Furniture: bier / coffin / grave
+
+- **No new art is required for a first version.** Use an existing completed
+  player-owned vanilla bed (or any completed player-owned bed) as the "ritual
+  bier": require it within, say, 6-8 units of the corpse and caster. This is
+  already buildable, has a clear placed object and avoids adding records or
+  assets. A bed may be occupied/sleeping; require it to be complete and
+  player-owned, and exclude an occupied one if that is easy to query. The
+  ritual is a gameplay gate/presentation device: an in-place Turn does not
+  actually need the furniture.
+- **Custom playable-constructable coffin/grave:** possible via the data phase
+  by cloning an existing buildable `BUILDING` / functionality record with a
+  new id and name, reusing an existing safe mesh. Then add recipe/research
+  visibility and test the build menu; `ConstructionSystem.PlaceSites` is only
+  a runtime placement API and does not by itself put a new building in the
+  player's build menu. A genuinely new coffin/grave mesh, texture and icon is
+  external art work. This is a medium content task, not a prerequisite for
+  the rule working.
+- **Corpse transport:** first version expects the player to bring/drop the
+  corpse at the bier and right-click it there. A later version could script
+  a carry-to-bier errand with native CarrySystem and the existing corpse
+  disposal-style task; that is a separate, larger movement/AI feature and
+  should not be bundled with Turn.
+- If even the bed gate is unwanted, drop the furniture gate for the first
+  playable version rather than block Turn on custom art. A tiny "Blood Sigil"
+  consumable would be cheaper than a building but does not provide a placed
+  object; do not add it unless the user prefers that trade-off.
+
+#### Acceptance tests for Turn v1
+
+- The Turn row is offered only for dead eligible targets and selected living
+  eligible vampire casters; stale menu snapshots fail safely in serial
+  validation.
+- Strict comparison: target Strength equal to the caster's Vampirism level is
+  refused; lower succeeds; higher fails. Test modified/effective values and a
+  target that changed between menu and execution.
+- Hunger exactly 50 points can pay; less is refused; successful Turn subtracts
+  exactly 50 HUD points (0.5 internal), and a failed join/race/revive spends
+  nothing. The Hunger UI and full-hunger heal state update.
+- Race becomes the corresponding vampire clone; name, stats/skills, stats
+  modifiers, appearance, inventory and equipment are unchanged (compare
+  before/after and after save/load). Non-vampire player-owned target remains
+  ineligible. No clone exists for robot/animal/unlisted race cases.
+- Target becomes living, player-owned, in the caster's squad and controllable;
+  old hostile AI does not keep attacking allies. The old dead body is gone
+  because it became the live character; no duplicate exists.
+- Furniture gate: no completed player-owned bier in reach refuses before any
+  cost; valid bier succeeds. Restrict test to ordinary, non-unique, ground
+  corpse at first; unique/boss/carried/caged/ranged edge cases are explicit
+  negatives.
+- Save/reload after a Turn preserves the new race/stats/inventory/squad
+  membership and does not re-trigger death/reward/farming logic. Death
+  observers/unique bookkeeping must not undo or duplicate the result.
+
+### Suggested delivery order
+
+1. **M0 - Multi-NPC foundation and spike.** Add the ownership/selection helper
+   names and multi-actor fixture; audit `.IsPlayer` uses; run a small headless
+   or in-game spike of race change + revive + `JoinPlayerSquad` on one dead
+   ordinary NPC. Confirm the internal calls, stats/inventory preservation and
+   save/load before designing UI around them. *Exit: reproducible Turn of one
+   test corpse with the chosen runtime path, or a documented fallback.*
+2. **M1 - Automatic feeding MVP.** Add Core thresholds/target sorting and
+   feed origin; scanner/claims/cancel; automatic stop at full; hidden
+   second-list order only. Reuse manual Feed unchanged. *Exit: all acceptance
+   tests in section 1, multiple NPCs in one run, no new permanent Jobs rows.*
+3. **M2 - Turn MVP.** Right-click row, serial validation, strict
+   Strength/Vampirism rule, 50-point Hunger cost, in-place race+revive+squad
+   join; use an existing player-owned bed as the bier gate. Restrict to
+   ordinary organic non-unique NPCs. *Exit: Turn acceptance tests and a clean
+   save/load round trip.*
+4. **M3 - Presentation and custom bier.** Add the custom buildable
+   coffin/grave if wanted (data/record/build-menu/art spike), optional
+   animation or VFX to cover the transition, and any better ritual feedback.
+   Furniture remains a rule gate and user-facing ritual, not an engine
+   requirement.
+5. **M4 - Optional true new-character copy.** Only if the user rejects
+   in-place identity for product reasons. Prototype spawn, stat/look/inventory
+   copy, removal and all lifecycle cleanup in a disposable test harness; do not
+   ship until duplicates/unique/relationships/inventory bindings are proven.
+
+**Open product choices (recommended default in brackets):** vicinity radius
+[100 units]; automatic feeds may preempt ordinary jobs while not fighting
+real orders [yes, but skip a permanent/manual Feed]; dead bodies legal for
+automatic feeding [reuse existing Feed eligibility; optional living-only
+filter]; active/selected actor cancels auto [yes]; Turn implementation
+[in-place for v1]; furniture [existing bed first, custom bier later]; Turn
+uniques [not in v1].
+
+## Lethal-feed death cause: native enum versus a custom "Fatal vampire bite" (design; implemented 0.1.4)
+
+> **Implemented in 0.1.4 (D37):** option 1. The native `DeathCause.BloodLoss`
+> is unchanged. A validated lethal player-vampire feed receives a short-lived
+> Hemopepsia "Fatal vampire bite" tag; our status/death line, the game's
+> death log line (`DownLog.Text`) and `SquadManagement.DeathMessage` show the
+> label. Generic bleed-outs and other causes keep all native behavior.
+
+**Short answer:** the game has a closed `DeathCause` enum with no registration or
+localization hook for a new named cause. We cannot add an official "Fatal
+vampire bite" member at runtime. We *can* store an undefined enum value in our
+own lethal-feed path and patch the places that print it, but that is an
+unsupported sentinel, not a real game type. The safer route is to keep the
+native `DeathCause.BloodLoss` for game logic and add a mod-owned "fatal vampire
+bite" classification/display beside it.
+
+### What the game actually uses `Cause` for (0.58.0)
+
+`Meitou.Simulation.Bodies.DeathCause` has only `None=0`, `VitalPart=1`,
+`BloodLoss=2`, `Starvation=3`, `Butchered=4`, `Eaten=5`.
+
+- `MedicalState.Die(cause, events)` stores it in `MedicalState.Cause`, marks
+  `DeathUnreported`, and puts the same cause in the `MedicalEventKind.Died`
+  event. `Resuscitate` clears it back to `None`. `BeingEaten` uses
+  `Cause == DeathCause.Eaten` as a return condition.
+- `DeathObservers.Report` copies `medical.Cause` into
+  `CharacterDeath.Cause`; `ICharacterDeathObserver`s (including our debug
+  `Died` line, which currently prints `cause=BloodLoss`) receive it.
+- `BodyHash.Add` hashes `(int)medical.Cause`; `DownLog.Text` writes the debug
+  log death line as `died: {medical.Cause}` using the enum's default
+  `ToString()`.
+- No `DeathCause`/`CharacterDeath.Cause` reads were found in
+  `MeitouClient.dll`, `Meitou.Data.dll` or `Meitou.Core.dll` in the 0.58.0
+  inspection. The cause is not used to decide whether a character is dead,
+  who the killer is, faction memory, unique credit, loot or XP.
+- **The bottom-centre death message does not read `Cause` at all.**
+  `SquadManagement.DeathMessage` chooses from the body's current numbers:
+  blood <= -capacity gives "{1} has died from blood loss.", else hunger <= 0
+  gives starvation, else "{1} is dead." Changing the enum alone therefore
+  leaves the visible message saying "blood loss".
+- The cause is not in the saved vitals inspected by
+  `MedicalState.WriteSave`/`ReadSave` (`SavedVitals` has Blood, Hunger, Dead,
+  etc., but no Cause); `ReadSave` sets `Dead` without restoring a cause. A
+  loaded dead body is not re-reported as a fresh death. Any custom cause -
+  and the native one - is therefore transient; do not build a gameplay rule
+  that depends on it surviving a reload.
+- Killer attribution is independent: the native death hook uses
+  `DefeatedBy`/`CharacterDeath.Killer` and `CombatSystem.Died`; our existing
+  `ClaimDrainKillCredit` patch sets those. A custom cause is not needed for
+  credit, and changing the cause does not change the killer.
+
+### Options
+
+1. **Recommended for a label: keep `DeathCause.BloodLoss` and overlay the
+   mod's own classification.** On a lethal feed, our existing pending-credit
+   path already knows the victim was drained by a player vampire (the same
+   condition that grants `ClaimDrainKillCredit`). Record that as a
+   Hemopepsia-only "Fatal vampire bite" fact for the current world and use it
+   when our own log/status or a Harmony-patched `SquadManagement.DeathMessage`
+   renders the death. Native code, saves and other mods continue to see the
+   expected `BloodLoss`. This changes only presentation and is the lowest
+   compatibility risk.
+2. **A sentinel in the actual game-internal `DeathCause` field.** After a
+   validated drain kill, write an undefined value such as
+   `(DeathCause)FatalVampireBiteId` (choose a high mod-owned integer rather
+   than 6, so a future official enum member cannot silently collide; define it
+   only in the Meitou adapter, not Core). `CharacterDeath.Cause`, our Died
+   observer and external death observers would then see that integer. It is
+   representable because .NET enums are integer-backed. It is not a named
+   game type: `ToString()` gives the number, there is no localization entry,
+   and every display/consumer we care about must be patched or accept it.
+   This is acceptable only if "the game-internal entry" specifically means
+   the `CharacterDeath` payload, not just the player-visible wording.
+3. **A genuinely new named game cause is not supported.** There is no mod
+   registration for enum members, no FCS record for `DeathCause`, and no
+   localization lookup that would give a numeric value a friendly name.
+   Replacing the enum or rewriting all its consumers would be a much larger
+   patch with no compatibility guarantee.
+
+### If the sentinel route is chosen
+
+- **Where to write it:** the earliest clean point is a Harmony prefix on
+  `MedicalState.Die(DeathCause cause, ...)`: only when `cause` is
+  `DeathCause.BloodLoss`, the dying `MedicalState` matches a live
+  pending-drain-credit target, and the victim is not already dead, replace the
+  argument with the sentinel before the original runs. That gives the same
+  value to `MedicalState.Cause`, `MedicalEvent.Died`, `DeathObservers.Report`,
+  `BodyHash` and later observers. Matching `MedicalState` to the pending
+  target is necessary because `Die` has no world slot argument; keep the
+  target's medical object reference with the pending credit and clear it on
+  every path. Alternatively, set it in the existing `DeathObservers.Report`
+  prefix only after validating the pending credit: simpler, but
+  `MedicalEvent.Died` and any earlier hash/observer saw `BloodLoss`.
+- **Do not write it before the credit check.** `ClaimDrainKillCredit` currently
+  rejects any cause except `DeathCause.BloodLoss`; either set the sentinel
+  after that validation (Report-hook route) or update the guard to accept
+  `BloodLoss` plus the sentinel for the same pending actor. Never relabel
+  generic bleed-outs, target death from another cause, depleted-corpses or
+  failed feeds.
+- **Patch what prints it.** `DownLog.Text` is the debug `death` log line
+  (`died: BloodLoss`); patch it to print "Fatal vampire bite" for the
+  sentinel. `SquadManagement.DeathMessage` is the actual lower-centre
+  notification; it reads Blood/Hunger, not `Cause`, so it needs its own
+  conditional message (only for a validated lethal feed) to show "Fatal
+  vampire bite". Guard both patches narrowly so all other deaths keep the
+  native text.
+- **Hash/determinism:** `BodyHash.Add` includes the cause integer. Make the
+  replacement before the state hash for that tick is taken and verify
+  1-thread vs 4-thread and save/load round trips (the cause disappears on load
+  because it is not saved). Client/Data/Core had no cause readers in this
+  version, but other mods may switch on the enum; an unknown value could show
+  as blank/number to them. If a future Meitou adds members or a client-side
+  cause list, re-check the sentinel.
+- **Functional guardrails:** only the lethal living-victim drain sets it;
+  `BeingEaten` equality checks and all other DeathCause-based behavior stay
+  on the native values. The gameplay death remains the ordinary BloodLoss /
+  DefeatedBy flow; do not call `Die` directly or add a second death path.
+
+### Recommendation and verification checklist
+
+Start with option 1 if the goal is that the player sees "Fatal vampire bite"
+in place of "has died from blood loss." Keep the native enum value for
+gameplay. If a mod-facing death observer must literally receive a distinct
+cause, implement option 2 only in the feed adapter and patch the two print
+paths. It is feasible but remains an internal-version-pinned sentinel.
+
+Tests: non-vampire deaths stay `BloodLoss`/`VitalPart`/etc.; a lethal PC
+vampire drain yields the custom cause only when credit is valid, not on a
+generic bleed-out or corpse feed; the killer remains the PC and normal
+`CombatSystem.Died` consequences still run exactly once; the lower-centre
+message and `death` debug log use the custom label; `BeingEaten`/other cause
+comparisons are unaffected; nonlethal drains and failed/abandoned feeds
+leave Cause alone; body hashes agree at 1 and 4 threads; save/load keeps the
+body dead but the cause is no longer custom after loading (plan the UI text
+accordingly); no changes to the number of death observer events.
 
 ## Cross-cutting constraints
 

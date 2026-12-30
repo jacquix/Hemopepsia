@@ -41,6 +41,13 @@ public static class VampireFeedPolicy
     public static bool ShouldCreditDrainKill(bool targetWasDead, float bloodAfter, float capacity) =>
         !targetWasDead && bloodAfter < -capacity;
 
+    /// <summary>The mod's presentation label for a validated lethal vampire feed.</summary>
+    public const string FatalVampireBiteLabel = "Fatal vampire bite";
+
+    /// <summary>The notice text for a character killed by a validated lethal vampire feed.</summary>
+    public static string FatalVampireBiteDeathMessage(string name) =>
+        $"{name} has died from a fatal vampire bite.";
+
     /// <summary>The percentage shown beside Feed: the same Kidnap chance when it rolls, else 100%.</summary>
     public static float SuccessChancePercent(bool needsKidnapRoll, float? kidnapChance) =>
         needsKidnapRoll

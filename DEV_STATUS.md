@@ -9,8 +9,8 @@
   `jacquix/Hemopepsia`.
 - Code mod pinned to Meitou **0.58.0** (`Meitou.References` 0.58.0,
   `gameVersion >=0.58.0 <0.59.0`, `apiVersion` 11).
-- Current mod release version: **0.1.3** (D33; archive rebuilt for Meitou 0.58.0 in D34; see
-  `release/Hemopepsia-0.1.3.zip`).
+- Current mod release version: **0.1.4** (D37; see
+  `release/Hemopepsia-0.1.4.zip`).
 - The shared per-user SDK is `[Meitou shared folder]\dotnet\dotnet.exe`;
   the shared Meitou v0.58.0 docs snapshot (119 files) is at
   `[Meitou shared folder]\docs\v0.58.0\`.
@@ -523,7 +523,7 @@ staged. No history rewrite or secret removal was necessary. Added the
 
 Added a directly downloadable, install-ready build to the repository:
 
-- `release/Hemopepsia-0.1.3.zip` contains one top-level `Hemopepsia/` folder
+- `release/Hemopepsia-0.1.4.zip` contains one top-level `Hemopepsia/` folder
   with the manifest, `.mod` stub, Release `Hemopepsia.Meitou.dll` and
   `Hemopepsia.Core.dll`, and `witness_phrases.txt` (five entries).
 - Archive entries use portable forward-slash names. Extracting into a Meitou
@@ -531,9 +531,9 @@ Added a directly downloadable, install-ready build to the repository:
   ready `Hemopepsia/` folder.
 - `scripts/package-release.ps1` builds the solution in Release, checks all
   five required files, and regenerates the version-named archive from the
-  manifest version. After the D34 Meitou 0.58.0 rebuild the archive is 45,806
-  bytes; its SHA-256 is
-  `b9c7dbf620ace76f0691c951b57224018d30910dbdae825ac42138d0ee549e91`.
+  manifest version. After the D37 0.1.4 build the archive is 46,494 bytes;
+  its SHA-256 is
+  `4da07f17fa6314e2a15a3fc1e5ab921d3a83aebb45ae4e60077d4a25c9d19d69`.
 - Verification extracted the archive into a clean temporary folder and ran
   `meitou-tools mod-check` against that extracted `Hemopepsia` folder for 120
   ticks: PASS. This checks the actual archive payload rather than only the
@@ -937,10 +937,142 @@ Updated the project and manifest to Meitou **0.58.0**:
   `b9c7dbf620ace76f0691c951b57224018d30910dbdae825ac42138d0ee549e91`.
 - Per the local-only rule, this adoption is not committed or pushed.
 
+## D35 — Planning only: automatic feeding, multi-NPC and Turning roadmap
+
+Added the next large implementation roadmap to `DESIGN.md` (after "Potential
+future additions"), researched against Meitou 0.58.0 docs and runtime
+assemblies. **No production code, manifest, mod version or archive changed;
+the mod stays 0.1.3.**
+
+- **Automatic feeding — feasible, medium.** Reuse D33's hidden second-list
+  one-shot order; do not add a `PermaJob`. Hunger is 0..3 internally and the
+  HUD is x100, so "below 220" is `Hunger < 2.2f`, full is `3.0f`, and 50 points
+  is `0.5f`. Inactive can mean `!world.Players.Selects(id)`. Add an automatic
+  origin, a throttled slow-world scanner, nearest legal target within a
+  proposed 100-unit radius, per-target claims, cooldown/blacklist for failed
+  walks, cancellation when selected or a real player order replaces the
+  hidden entry, and an automatic-only finish when Hunger reaches full
+  (manual feeding still continues at full). Existing crime/witness behavior
+  still applies. Acceptance tests are listed in `DESIGN.md`.
+- **Multiple player-owned NPCs — mostly already supported.** v0.58
+  `CharacterCold.IsPlayer` means "of a human/player faction", not "the one
+  active PC", so player-faction recruits already pass the Feed validation,
+  Vampirism XP, drain credit, sun and heal gates, and feed state is
+  per-character. Work is mainly an ownership/selection helper audit using
+  `world.Players.SeatFor`/`PlayerState.Owns` and `world.Players.Selects`,
+  plus multi-actor and save/load tests. This is the foundation for automation.
+- **Turning — in-place first; literal spawn-copy deferred.** Menu entry,
+  Strength < effective Vampirism gate, 50-point Hunger cost and choosing the
+  corresponding clone race are feasible. Recommended v1 keeps the same dead
+  character, swaps to the clone race/look with medical state kept, revives
+  (`MedicalState.Resuscitate` via the internal path), then
+  `PopulationSystem.JoinPlayerSquad` moves it into the player squad. That
+  preserves exact stats/appearance/inventory without a clone rebuild and
+  avoids despawn/unique/social cleanup. A true new-character copy is only
+  partly supported: `SpawnIntoPlayerSquad` rolls a fresh actor, and while
+  `CharacterStats.SaveValues/FromValues`, `CharacterAppearance.CopyFull`,
+  `Inventory.Copy` and `CharacterTable.Remove` exist, rebuilding all bindings,
+  items, unique claims and relationships is high risk. It is a later spike,
+  not v1. Clones exist only for current eligible organic playable races;
+  robots/animals/listed gaps and unique NPCs are excluded initially.
+- **Furniture is a gameplay gate, not an engine requirement.** First use a
+  completed player-owned vanilla bed as the bier near the corpse (no new
+  assets); a custom buildable coffin/grave needs record/build-menu and art
+  work, and a unique mesh is content work. Corpse carrying to the bier is a
+  later errand feature.
+- Suggested order: M0 multi-NPC/ownership fixtures and Turn revive/race-change
+  spike, M1 automatic feeding MVP, M2 in-place Turn + existing-bed gate,
+  M3 custom bier/presentation, M4 optional true copy. Open product choices
+  and recommended defaults are recorded in `DESIGN.md`.
+
+## D36 — Planning only: lethal-feed death cause ("Fatal vampire bite")
+
+Researched the 0.58.0 `DeathCause` enum and its consumers in response to
+wanting the game's lethal-drain entry to say "fatal vampire bite" rather than
+`BloodLoss`. **No code, version or archive changed; the mod remains 0.1.3.**
+
+- `DeathCause` is a closed enum: `None=0, VitalPart=1, BloodLoss=2,
+  Starvation=3, Butchered=4, Eaten=5`. There is no runtime member registration
+  or localization hook for a new named cause. .NET lets us store an undefined
+  integer via a cast, but it is a sentinel, not a real game type.
+- Native uses confirmed in the simulation assembly: `MedicalState.Die` stores
+  the cause and emits the Died medical event; `Resuscitate` clears it;
+  `BeingEaten` checks `Cause == Eaten`; `BodyHash.Add` hashes `(int)Cause`;
+  `DownLog.Text` prints the enum name in the debug `death` log line;
+  `DeathObservers.Report` copies it into `CharacterDeath.Cause`. No
+  `DeathCause`/`CharacterDeath.Cause` reads were found in `MeitouClient.dll`,
+  `Meitou.Data.dll` or `Meitou.Core.dll`.
+- `SquadManagement.DeathMessage` does **not** read cause: it chooses the
+  lower-centre death message from blood <= -capacity or hunger <= 0. Changing
+  the enum alone therefore leaves "has died from blood loss." unless the
+  message is also patched. The cause is also not persisted in the inspected
+  `MedicalState.WriteSave`/`ReadSave` vitals, so it is transient across load
+  (loaded dead are not re-reported).
+- Killer attribution is separate (`DefeatedBy`/`CharacterDeath.Killer` and
+  `CombatSystem.Died`); changing cause is not needed for credit. Our
+  `ClaimDrainKillCredit` currently rejects any cause other than
+  `DeathCause.BloodLoss`, so a sentinel must be set only after that check or
+  the guard updated.
+- **Recommendation:** keep `DeathCause.BloodLoss` for native logic and overlay
+  a mod-owned "Fatal vampire bite" classification for our display/log
+  (option 1). If the actual `CharacterDeath.Cause` payload must carry a
+  custom cause, use a high mod-owned undefined enum integer, set it narrowly
+  for a validated drain kill (ideally in a `MedicalState.Die` prefix so the
+  medical event and hash agree; simpler Report-prefix alternative), and patch
+  `DownLog.Text` plus `SquadManagement.DeathMessage`. The sentinel is
+  version-pinned; verify hashing at 1/4 threads, all non-drain causes, credit
+  still running once, display text, and save/load losing the cause.
+
+Detailed evidence, options and test checklist are in `DESIGN.md` under
+"Lethal-feed death cause: native enum versus a custom 'Fatal vampire bite'".
+
+## D37 — 0.1.4: Fatal vampire bite presentation overlay (native Cause preserved)
+
+Implemented D36's recommended option 1 with the patched death message. The
+native `DeathCause.BloodLoss` is **not** replaced; no undefined enum value is
+written.
+
+- `VampireFeedSystem` now keeps a short-lived `_fatalBiteVictims` tag. It is
+  added only in the already validated `ClaimDrainKillCredit` path after the
+  death is confirmed as unreported, charged, `BloodLoss`, and killerless, and
+  after the player-vampire actor is validated. Generic bleed-outs, corpse
+  feeds, other causes and unattributed deaths are never tagged. The tag is
+  pruned after 300 ticks or when the victim leaves the character table.
+- `VampireFeedPolicy` in Core supplies the stable label `Fatal vampire bite`
+  and message text `{name} has died from a fatal vampire bite.` with a unit
+  test; the suite is now **86/86 tests**.
+- New `VampireFatalBiteMessagePatch.cs` (auto-patched by `PatchAll`):
+  - Prefix on `SquadManagement.DeathMessage`: a tagged victim's death notice
+    is replaced with the custom message. Original message logic is unchanged
+    for every untagged death.
+  - Postfix on `DownLog.Text`: the debug `death` line in `log.txt` changes
+    `died: BloodLoss` to `died: Fatal vampire bite` only for the tagged
+    validated victim. All other death-log lines stay native.
+- `VampireFeedSystem.Died`'s status event now shows the overlay label while
+  also recording the untouched native enum:
+  `last=[death:392.0;cause=Fatal vampire bite;nativeCause=BloodLoss;tick=1248;killer=391.0;killerFaction=12;reports=75;credited=1]`.
+- Live headless 0.58.0 check after a lethal player-vampire drain: the status
+  line above, `credited=1`, `killer=391.0`, and the game `log.txt` line
+  `death ... Dust Bandit #392 [Bloodraiders] died: Fatal vampire bite`.
+  Other logged deaths during the same run remained `VitalPart`/`Butchered`;
+  no patching errors appeared.
+- The tag is presentation state only, is not saved, and does not alter
+  `CharacterDeath.Cause` or any native cause branch. Version bumped to
+  **0.1.4** (non-Meitou-adoption change); archive is 46,494 bytes with SHA-256
+  `4da07f17fa6314e2a15a3fc1e5ab921d3a83aebb45ae4e60077d4a25c9d19d69`.
+- Verification: clean Debug/Release builds, 86/86 tests, 0.58.0 mod-check of
+  the extracted 0.1.4 archive and installed build, and the live check above.
+  Committed and pushed together with the pending D35/D36 planning notes and
+  earlier local changes because the user requested an immediate commit/push
+  for this turn.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-30 | **D37 — 0.1.4 Fatal vampire bite message overlay.** Validated player-vampire drain kills are tagged for presentation only; native `DeathCause.BloodLoss` is preserved. Patch `SquadManagement.DeathMessage` and `DownLog.Text` to show "Fatal vampire bite" for the tagged death, and show the label plus `nativeCause=BloodLoss` in our status line. Added a Core label/message test (86/86), rebuilt and verified the archive, live headless check. |
+| 2026-12-30 | **D36 — planning only: custom Fatal vampire bite death cause.** Inspected the closed `DeathCause` enum and all runtime consumers; recommended keeping native `BloodLoss` and overlaying a mod label, with an optional high undefined-enum sentinel only for a validated drain kill plus print-message patches. No code/version/archive change. Local only. |
+| 2026-12-30 | **D35 — planning-only roadmap for autonomous feeding, multi-NPC readiness and Turning.** Documented feasibility, runtime leads, restrictions, alternatives and acceptance tests in `DESIGN.md`; in-place Turn recommended over a high-risk spawn-copy, existing bed as first bier, auto feeding on the hidden second-list order path. No code/version/archive change. Local only. |
 | 2026-12-29 | **D34 — Meitou 0.58.0 adoption.** Updated `Meitou.References` and manifest range to 0.58.x, synced the 119-file docs snapshot, verified clean build/tests, 0.58.0 mod-check and both Feed live routes. Per the user rule, the mod version remains 0.1.3; the same-named archive was rebuilt against 0.58.0. Local only. |
 | 2026-12-29 | **D33 — 0.1.3 hidden one-shot Feed; user-owned permanent Feed.** Manual Feed now uses a hidden second-list one-shot order with `TaskSource.Job`/`Job=-1` for the `Feed` HUD label and adds no `PermaJob`; Shift+Feed appends a user-owned permanent job that the mod never removes. Permanent target/flag is kept in an IModSaveData sidecar keyed by lasting ids. Version 0.1.3, 85/85 tests, rebuilt archive, live checks of both routes. |
 | 2026-12-29 | **D32 — 0.1.2 Feed as a real mod job.** Player Feed now queues a front-of-list Feed job with a persistent intent and an IJobSource contributor, uses `TaskSource.Job` throughout approach and feeding for the HUD's `Feed` goal, keeps the job/intent across task replacement so feeding resumes, and cleans it on completion/cancellation. Fixed the Idle transition to keep `RunningTask.Task` aligned. Bumped to 0.1.2, kept the 85-test suite green, rebuilt the archive and verified a live headless drain. Local only, not committed or pushed. |

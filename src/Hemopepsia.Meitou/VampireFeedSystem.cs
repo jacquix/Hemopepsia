@@ -34,6 +34,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     private const long RetryApproachTicks = 15;
     private const string FeedingClipName = "medic";
     private const long MaxPendingCreditTicks = 300;
+    private const long FatalBiteMarkerTicks = 300;
     private const uint FeedSaveMagic = 0x484D464Au;
     private const int FeedSaveVersion = 1;
 
@@ -97,6 +98,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     private readonly Dictionary<CharacterId, OneShotFeed> _oneShots = new();
     private readonly List<(LastingId Actor, LastingId Target, bool NeedsKidnapRoll)> _loadedJobIntents = new();
     private readonly Dictionary<CharacterId, PendingKillCredit> _pendingKillCredit = new();
+    private readonly Dictionary<CharacterId, long> _fatalBiteVictims = new();
     private int _started;
     private int _completed;
     private int _failedRolls;
@@ -147,6 +149,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     {
         VampireCreation.Tick(world, _data);
         PrunePendingKillCredits(world);
+        PruneFatalBiteVictims(world);
         PruneFeedIntents(world);
         if (_active.Count == 0)
         {
@@ -202,8 +205,11 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     public void Died(World world, in CharacterDeath death)
     {
         _deathReports++;
+        string cause = _fatalBiteVictims.ContainsKey(death.Victim)
+            ? VampireFeedPolicy.FatalVampireBiteLabel
+            : death.Cause.ToString();
         _lastEvent = FormattableString.Invariant(
-            $"death:{death.Victim};cause={death.Cause};tick={death.Tick};killer={death.Killer};killerFaction={death.KillerFaction};reports={_deathReports};credited={_attributedDeaths}");
+            $"death:{death.Victim};cause={cause};nativeCause={death.Cause};tick={death.Tick};killer={death.Killer};killerFaction={death.KillerFaction};reports={_deathReports};credited={_attributedDeaths}");
     }
 
     /// <summary>
@@ -246,6 +252,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         // consequences once.
         victim.DefeatedBy = credit.Actor;
         killer = credit.Actor;
+        _fatalBiteVictims[victimId] = world.Tick;
         _attributedDeaths++;
         _lastEvent = FormattableString.Invariant(
             $"drain-kill-credit:actor={credit.Actor};target={victimId};tick={world.Tick}");
@@ -263,6 +270,21 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             if (stale)
             {
                 _pendingKillCredit.Remove(victimId);
+            }
+        }
+    }
+
+    /// <summary>True only for the short-lived presentation tag of a validated drain kill.</summary>
+    internal bool IsFatalBiteVictim(CharacterId victimId) => _fatalBiteVictims.ContainsKey(victimId);
+
+    private void PruneFatalBiteVictims(World world)
+    {
+        foreach ((CharacterId victimId, long markedTick) in _fatalBiteVictims.ToArray())
+        {
+            if (world.Tick - markedTick > FatalBiteMarkerTicks
+                || !world.Characters.TryResolveNext(victimId, out _))
+            {
+                _fatalBiteVictims.Remove(victimId);
             }
         }
     }

@@ -46,7 +46,7 @@ there.
 
 ## Installable archive
 
-[`release/Hemopepsia-0.1.3.zip`](release/Hemopepsia-0.1.3.zip) is a ready-to-install
+[`release/Hemopepsia-0.1.4.zip`](release/Hemopepsia-0.1.4.zip) is a ready-to-install
 package. Extract it into `[Kenshi installation folder]\mods` (or the Meitou
 mods root chosen for the install), then enable **Hemopepsia** in the launcher.
 The archive contains one top-level `Hemopepsia/` folder with:
@@ -84,10 +84,16 @@ pwsh ./scripts/package-release.ps1
   reaction where applicable, blood-to-hunger transfer, depletion, the feeding
   `medic` placeholder animation, native Stop cleanup, standard Assault
   reporting, lethal-drain kill credit, hidden one-shot Feed orders with a
-  named HUD goal, and user-owned permanent Feed jobs added only by Shift+Feed.
+  named HUD goal, a Fatal vampire bite message for validated lethal feeds
+  (while keeping the native BloodLoss cause for game logic), and user-owned
+  permanent Feed jobs added only by Shift+Feed.
 - `src/Hemopepsia.Meitou/VampireFeedKillCreditPatch.cs` — death-report prefix
   that attributes a feeding kill to its player feeder before the game's native
-  death observers run.
+  death observers run and tags the short-lived Fatal vampire bite presentation.
+- `src/Hemopepsia.Meitou/VampireFatalBiteMessagePatch.cs` — presents the
+  validated drain kill as a fatal vampire bite in the native death notice and
+  the `death` line of `log.txt`, without replacing the native DeathCause enum
+  value.
 - `src/Hemopepsia.Meitou/VampireWitnessRemarks.cs` — ambient disgusted
   speech-bubble remarks from a visible nearby NPC when non-criminal feeding
   starts, using the editable phrase list.

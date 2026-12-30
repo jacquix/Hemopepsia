@@ -79,6 +79,15 @@ public sealed class VampireFeedPolicyTests
             VampireFeedPolicy.ShouldCreditDrainKill(targetWasDead, bloodAfter, capacity));
     }
 
+    [Fact]
+    public void FatalVampireBitePresentationNamesTheValidatedKill()
+    {
+        Assert.Equal("Fatal vampire bite", VampireFeedPolicy.FatalVampireBiteLabel);
+        Assert.Equal(
+            "Opportunix has died from a fatal vampire bite.",
+            VampireFeedPolicy.FatalVampireBiteDeathMessage("Opportunix"));
+    }
+
     private static bool Eligible(
         bool isDead,
         bool organic = true,
