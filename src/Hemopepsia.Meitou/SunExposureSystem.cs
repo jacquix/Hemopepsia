@@ -78,7 +78,11 @@ internal sealed class SunExposureSystem : ITickSystem, IWorldReady
     private const double EffectRefreshHours = 0.01d;
 
     private static StatusEffect? _effect;
+    private static readonly Dictionary<string, WeatherDef> Weathers = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, string> RegionIds = new(StringComparer.OrdinalIgnoreCase);
     private int _exposed;
+    private int _regionalSamples;
+    private int _fallbackSamples;
     private float _lastProtection;
     private string _lastRegion = "";
 
@@ -89,6 +93,22 @@ internal sealed class SunExposureSystem : ITickSystem, IWorldReady
 
     public static void Register(ModContext context)
     {
+        WeatherData weatherData = WeatherDataReader.Read(context.Data);
+        Weathers.Clear();
+        RegionIds.Clear();
+        foreach (WeatherDef weather in weatherData.Weathers)
+        {
+            Weathers[weather.StringId] = weather;
+        }
+        foreach (RegionDef region in weatherData.Regions)
+        {
+            RegionIds[region.StringId] = region.StringId;
+            if (!string.IsNullOrWhiteSpace(region.Name))
+            {
+                RegionIds[region.Name] = region.StringId;
+            }
+        }
+
         _effect = context.AddStatusEffect(
             new StatusEffect(EffectId, "Sun Exposure")
             {
@@ -107,6 +127,8 @@ internal sealed class SunExposureSystem : ITickSystem, IWorldReady
     {
         SunExposureWeatherCache.Reset();
         _exposed = 0;
+        _regionalSamples = 0;
+        _fallbackSamples = 0;
         _lastProtection = 0f;
         _lastRegion = "";
     }
@@ -122,6 +144,8 @@ internal sealed class SunExposureSystem : ITickSystem, IWorldReady
         GameConstants? constants = world.SystemOf<WeatherSystem>()?.Constants;
         float tickSeconds = world.TickSeconds;
         int exposed = 0;
+        int regionalSamples = 0;
+        int fallbackSamples = 0;
         float lastProtection = 0f;
         string lastRegion = "";
 
@@ -156,9 +180,22 @@ internal sealed class SunExposureSystem : ITickSystem, IWorldReady
             }
 
             string? region = sample.RegionFor(id);
+            float cloudDensity;
+            bool raining;
+            if (!TryRegionalWeather(world, region, out cloudDensity, out raining))
+            {
+                cloudDensity = sample.CloudDensity;
+                raining = sample.Rain > 0f;
+                fallbackSamples++;
+            }
+            else
+            {
+                regionalSamples++;
+            }
+
             float protection = SunExposureRules.Protection(
-                sample.CloudDensity,
-                sample.Rain > 0f,
+                cloudDensity,
+                raining,
                 SunExposureRules.RegionalProtection(region));
 
             effect.Apply(world, id, EffectRefreshHours, 1);
@@ -176,8 +213,44 @@ internal sealed class SunExposureSystem : ITickSystem, IWorldReady
         }
 
         _exposed = exposed;
+        _regionalSamples = regionalSamples;
+        _fallbackSamples = fallbackSamples;
         _lastProtection = lastProtection;
         _lastRegion = lastRegion;
+    }
+
+    private static bool TryRegionalWeather(
+        World world,
+        string? regionName,
+        out float cloudDensity,
+        out bool raining)
+    {
+        cloudDensity = 0f;
+        raining = false;
+        if (string.IsNullOrWhiteSpace(regionName) || world.Weather is not { } weatherSource)
+        {
+            return false;
+        }
+
+        string regionId = RegionIds.TryGetValue(regionName, out string? mapped)
+            ? mapped
+            : regionName;
+        foreach (WeatherRegionSnapshot region in weatherSource.Regions)
+        {
+            if (!string.Equals(region.RegionId, regionId, StringComparison.OrdinalIgnoreCase)
+                || !Weathers.TryGetValue(region.WeatherId, out WeatherDef? weather))
+            {
+                continue;
+            }
+
+            cloudDensity = weather.CloudsDensity;
+            // WeatherWorld computes rain as the weather's rain intensity times
+            // the region's strength. Clouds use the weather's density target
+            // directly; take that target for every character's own region.
+            raining = weather.RainIntensity * region.Strength > 0f;
+            return true;
+        }
+        return false;
     }
 
     public string Describe()
@@ -188,6 +261,6 @@ internal sealed class SunExposureSystem : ITickSystem, IWorldReady
             : FormattableString.Invariant(
                 $"weather.cloud={sample.CloudDensity:F2};weather.rain={sample.Rain:F1};weather.region={sample.RegionName ?? "none"}");
         return FormattableString.Invariant(
-            $"sun.effect={EffectId};sun.exposed={_exposed};sun.protection={_lastProtection:F2};sun.region={_lastRegion};{weather}");
+            $"sun.effect={EffectId};sun.exposed={_exposed};sun_regional={_regionalSamples};sun_fallback={_fallbackSamples};sun.protection={_lastProtection:F2};sun.region={_lastRegion};{weather}");
     }
 }

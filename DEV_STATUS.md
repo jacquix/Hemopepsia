@@ -7,13 +7,13 @@
 
 - Local Git checkout on `main`; `origin` is the public GitHub repository
   `jacquix/Hemopepsia`.
-- Code mod pinned to Meitou **0.58.0** (`Meitou.References` 0.58.0,
-  `gameVersion >=0.58.0 <0.59.0`, `apiVersion` 11).
-- Current mod release version: **0.1.4** (D37; see
-  `release/Hemopepsia-0.1.4.zip`).
+- Code mod pinned to Meitou **0.60.0** (`Meitou.References` 0.60.0,
+  `gameVersion >=0.60.0 <0.61.0`, `apiVersion` 11).
+- Current mod release version: **0.2.0** (D45; see
+  `release/Hemopepsia-0.2.0.zip`).
 - The shared per-user SDK is `[Meitou shared folder]\dotnet\dotnet.exe`;
-  the shared Meitou v0.58.0 docs snapshot (119 files) is at
-  `[Meitou shared folder]\docs\v0.58.0\`.
+  the shared Meitou v0.60.0 docs snapshot (119 files) is at
+  `[Meitou shared folder]\docs\v0.60.0\`.
 - `HemopepsiaMod` implements `IMod` and `IModDataPhase`. The production code
   implements all planning phases: organic vampire race clones, the shared
   start prompt with a creation-only clone allowlist, skin-tone locking, food
@@ -523,7 +523,7 @@ staged. No history rewrite or secret removal was necessary. Added the
 
 Added a directly downloadable, install-ready build to the repository:
 
-- `release/Hemopepsia-0.1.4.zip` contains one top-level `Hemopepsia/` folder
+- `release/Hemopepsia-0.2.0.zip` contains one top-level `Hemopepsia/` folder
   with the manifest, `.mod` stub, Release `Hemopepsia.Meitou.dll` and
   `Hemopepsia.Core.dll`, and `witness_phrases.txt` (five entries).
 - Archive entries use portable forward-slash names. Extracting into a Meitou
@@ -531,9 +531,9 @@ Added a directly downloadable, install-ready build to the repository:
   ready `Hemopepsia/` folder.
 - `scripts/package-release.ps1` builds the solution in Release, checks all
   five required files, and regenerates the version-named archive from the
-  manifest version. After the D37 0.1.4 build the archive is 46,494 bytes;
+  manifest version. After the D45 0.2.0 build the archive is 61,325 bytes;
   its SHA-256 is
-  `4da07f17fa6314e2a15a3fc1e5ab921d3a83aebb45ae4e60077d4a25c9d19d69`.
+  `afdb521fe08d8b882c8b2eef684734b0a65479cd9971a8f9360496fa92920f7f`.
 - Verification extracted the archive into a clean temporary folder and ran
   `meitou-tools mod-check` against that extracted `Hemopepsia` folder for 120
   ticks: PASS. This checks the actual archive payload rather than only the
@@ -1066,10 +1066,383 @@ written.
   earlier local changes because the user requested an immediate commit/push
   for this turn.
 
+## D38 — 0.1.5: Automatic feeding, legal-loot filter and Hold gate
+
+Implemented item 1 of the roadmap for inactive player-owned vampire NPCs,
+with the user's added conditions.
+
+- **Scanner:** `UpdateAutomaticFeeding` runs every 15 ticks in `SlowWorld`.
+  For a living, feed-capable, `IsPlayer` vampire with
+  `VampireFeedPolicy.ShouldSeekAutomaticFeed(Hunger)` (HUD <220 = internal
+  `<2.2`, threshold in Core), it skips selected actors
+  (`world.Players.Selects`), `Orders.Holding(actor)`, queued real orders, a
+  non-empty `SecondList`, active/queued feeds, permanent Feed jobs/intents,
+  combat/flee/imprisoned/gunned/carried states, and a 300-tick retry cooldown.
+- **Target selection:** loaded candidates within `AutomaticFeedSearchRadius`
+  = 100 XZ units must pass the existing legal Feed eligibility, not already be
+  claimed by our active/one-shot/permanent targets, and satisfy
+  **`!CrimeSystem.IsLootTheft(world, actor, target)`** — the vanilla
+  consequence-free looting check (same predicate `CrimeSystem.Loot` uses).
+  Nearest squared distance wins, tie-break lower slot. This is automatic-only;
+  manual and permanent Feed keep their existing eligibility.
+- **Automatic feed order:** an automatic hidden `OrderEntry` goes into
+  `SecondList` (no `PermaJob`, no job-list row) with an `Automatic` origin bit,
+  and `needsKidnapRoll=false`; it still uses the D33 order route and the Feed
+  goal. Automatic targeting skips `MarkAssault` on start and per feeding tick,
+  rechecks `IsLootTheft` in pruning/CanRun/start/feed, and cancels rather than
+  entering a crime path if the target stops qualifying. Normal witness remarks
+  still play. Manual/permanent feeding retains its Assault behavior.
+- **Stop rules:** after `AddHunger`, an automatic feed finishes with
+  `hunger-full` as soon as `VampireFeedingRules.IsFullHunger` (internal 3.0)
+  is reached, before the depletion check; target depletion still uses the
+  existing `depleted` finish. Manual feed still continues at full Hunger.
+- **Hold/selection:** the scanner and `IOrderOwner.CanRun` block automatic
+  feeding while `Orders.Holding(actor)` is true; `PruneFeedIntents` cancels an
+  automatic order/active feed on Hold, selection, or a queued player order.
+  Clearing Hold and staying unselected lets the next scan retry.
+- **Runtime cleanup/status:** failure finishes set a runtime-only 300-tick
+  actor cooldown (no saved state); claims are derived from current
+  active/one-shot/permanent targets. `Describe` now exposes `autoActive`,
+  `autoOneShots`, `autoQueued`, `autoStarted`, `autoFullStops`, `autoRetry`
+  and `autoLast`. `hemo-debug-hunger <0..3>` (a local verification command)
+  sets the selected actor's Hunger; status also reports `selected.orders`.
+- **Tests:** 91/91 pass (the new threshold Theory adds five cases), clean
+  Debug/Release builds, 0.58.0 mod-check on the extracted archive and
+  installed build both PASS.
+- **Live 0.58.0 verification at the original base:** with the actor selected
+  and Hold on, `hemo-debug-hunger 2.0`, then unselected for 60 ticks:
+  `autoQueued=0; autoStarted=0` (selected orders showed `Hold, Ranged, Jobs`).
+  After reselect/Hold off/Hunger reset/unselect, it queued exactly one target:
+  the farther legal **Goat** (c:393.0), while the nearer illegal-loot
+  **Holy Citizen** (c:392.0, NPC class Civilian) stayed at full Blood. Status
+  at feeding showed `active=1; autoActive=1; autoOneShots=1; autoQueued=1;
+  autoStarted=1; autoLast=[auto-feeding:...;pending=False]`; at stop
+  `active=0; autoActive=0; autoOneShots=0; started=1; autoFullStops=1;
+  autoLast=[auto-finished:...;why=hunger-full;pending=False]` with Goat Blood
+  ~27.8 (from 80.0) and no job row. (A separate run confirmed a
+  Bandit-class Starving Vagrant is allowed by LootAllowed, so choosing it
+  over a farther Goat was correct.)
+
+An earlier probe at the temporary `60000,-20000` location ended in
+`target-out-of-reach`; that location was the known unsafe test spot (sun/
+hostiles). The verified run above used the original base coordinates
+`50267.2,-20116`. Remaining live coverage: concurrent auto feeders claiming
+one victim, mid-feed Hold cancellation and a save/load after automatic stop.
+
+## D39 — 0.1.6: Multi-vampire automatic feeding, per-character sun weather
+
+Follow-up fixes from the multi-vampire readiness audit.
+
+- **Automatic feed reach loss fixed:** `UpdateFeeding` used to end an
+  automatic feed on any distance > `FeedReach + 1`. A two-vampire probe
+  reproduced this: both feeds started (`autoActive=2`, `autoStarted=2`), then
+  one ended at tick 176 with `why=target-out-of-reach` while the other
+  completed. The automatic path now sets the feed back to `Approaching` and
+  re-walks to the still-valid target instead of finishing. `UpdateApproach`'s
+  early-return guard now checks both `Running.Task == CharacterTask.GoTo` and
+  `Running.Row == Row`; before, an automatic feed's Idle phase satisfied the
+  Row-only guard and could never re-walk. Manual/permanent feeds retain the
+  old reach-loss behavior. Re-running the settled two-vampire probe now gets
+  `autoQueued=2; autoStarted=2; autoFullStops=2; autoActive=0;
+  autoOneShots=0`, with both at `why=hunger-full`. The re-approach's second
+  start does not grant duplicate Vampirism XP (`duplicateVictims=1` in the
+  diagnostic is the per-feeder unique-victim guard working).
+- **Sun exposure made per-character/per-region:** `SunExposureSystem.Register`
+  reads `WeatherDataReader.Read(context.Data)` and maps weather `StringId`s
+  plus region names/ids. In `SlowWorld`, each exposed vampire's
+  `RegionNameAt` region is matched against `world.Weather.Regions`
+  (`WeatherRegionSnapshot.RegionId`); its current `WeatherId` resolves the
+  `WeatherDef`. Cloud protection uses that weather's `CloudsDensity` target
+  and rain protection uses `RainIntensity * snapshot.Strength > 0` (the
+  same rain formula `WeatherWorld` publishes). The frame/camera `WeatherState`
+  is kept only as a fallback when no region can be matched. The Deadlands
+  region factor remains per the character's region name. Status now reports
+  `sun_regional` and `sun_fallback`. Live 0.58.0 check: an exposed spawned
+  vampire in The Eye reported `sun.exposed=1; sun_regional=1;
+  sun_fallback=0; sun.protection=0.04`.
+- **Same-victim credit rechecked:** no code change was needed. Multiple
+  feeders on one victim run in the serial `SlowWorld`; the first crossing sets
+  `_pendingKillCredit[victimId]`, and any later feeder hits the existing
+  `targetMedical.Blood < -feed.Capacity` finish (`target-already-depleted`)
+  before it can write again. The earlier audit concern about last-writer
+  overwrite was a false positive. Manual selection remains lead-only by
+  design.
+- **Verification:** clean Debug/Release builds, **91/91 tests**, 0.58.0
+  mod-check on the extracted 0.1.6 archive and installed build PASS.
+  Version bumped to **0.1.6**; archive is 50,258 bytes with SHA-256
+  `b25a488a59042f8d24793b971307db1a6fcc5aac4ec4050ba085b4e1baec102e`.
+  Multi-vampire probe ran at the original base with a control showing one
+  vampire alone succeeded before and after the fix.
+
+## D40 — 0.1.7: in-place Turn of a dead NPC
+
+Implemented the v1 turning mechanic on the **same runtime character**. The
+spawn-copy/despawn approach was explicitly discarded by the user and has no
+future implementation or fallback in the design.
+
+- **Turn UI and command:** `VampireUiExtension` adds a right-click `Turn` row
+  for a dead non-player target with a convertible, non-vampire race and a
+  selected living player vampire. The row is greyed when snapshot data shows
+  insufficient Hunger, insufficient Vampirism versus the target's Strength,
+  or no nearby completed player-owned bed. `TurnCommand` is processed in the
+  new `VampireTurningSystem` slow world so every gate is revalidated serially.
+  Added `hemo-debug-turn <target>` and `hemo-debug-vampirism <0..100>` test
+  helpers and `turning.turned/rejected/last`, `selected.vampSkill/strength/
+  hunger` status fields.
+- **Strict gates:** living player-owned vampire actor (not down, dead,
+  unconscious, incapacitated or carried); dead ordinary non-player,
+  non-animal NPC (not already a vampire, not decapitated, not carried,
+  imprisoned or in furniture/bed); an actual matching clone race record;
+  actor to target within 8 units; target `Stats.Strength` strictly lower than
+  the actor's effective Vampirism level; at least 0.5 Hunger (50 HUD points);
+  a **completed, player-faction-owned vanilla bed** (BUILDING_FUNCTIONALITY
+  function 6 or 25) within 8 units of both target and actor as the v1 ritual
+  bier; and caster-squad/faction capacity preflight. The new
+  `Hemopepsia.Core.VampireTurningRules` owns the Hunger-cost and strict
+  Strength boundary rules with equal-boundary tests.
+- **Transaction:** on success the target changes to the matching
+  `hemopepsia.vampire.<original>` clone through the engine's
+  `ScriptCommandRules.SetRace` / `ApplyAppearance(keepMedical:true)` path,
+  preserving the existing runtime character's stats, appearance, inventory,
+  equipment and history. `MedicalBody.Of` supplies the context for
+  `MedicalState.Resuscitate`; corpse fields (`DiedTick`, `DiedEarlierTicks`,
+  `HasFlies`, `Burst`) are cleared, the body stands, unique record claims use
+  `Uniques.Revive` where applicable, and `PopulationSystem.JoinPlayerSquad`
+  joins the caster's player squad/faction. Hunger is subtracted only after
+  that join succeeds. No new actor is spawned and no `CharacterTable.Remove`
+  call exists.
+- **Normal vampire logic:** after the join, `IsPlayer` is true and the regular
+  SlowWorld loops immediately attach the Vampirism status/skill modifiers and
+  sun exposure; the existing automatic feeder will also see the new
+  player-owned vampire. No separate persistent "vampire" flag is required.
+- **Live 0.58.0 verification:** spawned player Scorchlander Vampire
+  `c:391.0` (Vampirism 80, Hunger 2.0) beside the completed owned Bed
+  `b:174-zone43.27-INGAME`, and dead `Holy Citizen` `c:392.0`. The Turn
+  reported `turning.turned=1;turning.rejected=0` with
+  `race=hemopepsia.vampire.5276-chareditor.mod; squad=2; tick=39`. The same
+  target id `c:392.0` was alive, player-owned and in Hell's Bells; actor Hunger
+  fell exactly `2.000 -> 1.500`; next tick `sun.exposed=2` and
+  `vampirism.applied=2`. The negative boundary probe with Vampirism 8 was
+  rejected as `vampirism-not-higher-than-strength` and left Hunger at 2.000.
+- **Verification:** clean Debug/Release builds, **101/101 tests**, 0.58.0
+  mod-check on extracted and installed 0.1.7 builds PASS. Archive size
+  55,202 bytes; SHA-256
+  `bd696237b034b8c741e9438c97c9e9fbbc05fb1675e3a8b5cadef9fb896e365b`.
+
+## D41 — 0.1.8: allow dead player-owned targets in Turn
+
+Yes — the D40 Turn implementation excluded any `target.IsPlayer` target in
+both `VampireTurningSystem` and the snapshot `Turn` row, and `CanJoinSquad`
+preflight/`PopulationSystem.JoinPlayerSquad` would refuse one as well. The
+exclusion has been lifted for **dead player-owned NPCs of the caster's player
+faction**.
+
+- **Same-faction player-owned targets accepted:** the target checks no longer
+  reject `IsPlayer`; a living non-vampire player-owned target remains
+  ineligible because it is not dead. A dead player-owned target from a
+  different player faction is still refused. The UI Turn row uses the same
+  lifted rule (and remains grey/refused for other-player-faction targets).
+- **Player-owned revival path:** after the same in-place race switch and
+  `Resuscitate` cleanup as D40, a player-owned victim is restored out of
+  `__DEAD_SQUAD__` through `SquadManagement.RestoreFromDeadSquad`, then moved
+  into the caster's current player squad using the engine's
+  `SquadManagement.Move` + `MoveToSquadCommand` path. Preflight checks the
+  same player faction, that the target is actually a member of its current
+  squad, and squad capacity before mutation. Non-player targets continue to
+  use `PopulationSystem.JoinPlayerSquad`; Hunger is still subtracted only
+  after final squad placement is verified. All normal vampire systems then
+  run on the next ticks.
+- **Live 0.58.0 verification (real dead player-owned member):** spawned a
+  living player-faction `Holy Citizen c:392.0`, killed it with the debug
+  `kill --id` command (objective scene: `state=dead; player=true; faction=Hell's
+  Bells`), then had player vampire `c:391.0` (Vampirism 80, Hunger 2.0) Turn it
+  beside the completed owned bed. Result:
+  `turning.turned=1; turning.rejected=0;
+  turned:actor=391.0;target=392.0;race=hemopepsia.vampire.17-gamedata.quack;
+  squad=2;tick=40`. The same target id became `alive; player=true` in Hell's
+  Bells; selecting it showed `selected.squad=2`, `selected.hunger=3.000`,
+  `selected.vampSkill=0.0`, `selected.strength=7.4`; the actor's Hunger went
+  `2.000 -> 1.500`; the next tick reported `sun.exposed=2` and
+  `vampirism.applied=2`.
+- **Verification:** clean Debug/Release builds, **101/101 tests**, 0.58.0
+  mod-check on the extracted and installed 0.1.8 archive PASS. Archive size
+  55,546 bytes; SHA-256
+  `453d0de888aff7fbec371c287962bb81c157e43a63c979e22ef20336bf382c55`.
+
+## D42 — 0.1.9: Turn proximity gates corrected from the quicksave playtest
+
+The user's `quicksave` was loaded headlessly (never saved over) to reproduce
+the greyed Turn attempt. The skill, race and player-membership checks were
+**not** blocking it. At load the selected caster was `Vladix c:12.0` at
+`29334.5, -10671.9`; the dead `Cloud Ninja c:56.0` was at
+`29375, -10741.3` and still an **unowned NPC** (Black Desert Ninjas), so D41
+membership was not involved. Serially the D41 build passed actor/race/clone/
+Strength/Hunger checks and rejected at `caster-too-far-from-target`.
+
+- **Measured blockers:** caster-to-target distance was **80.3 units**, over
+  the old 8-unit `TurnReach`. The nearest qualifying completed player-owned
+  bed was **21.7 units** from the corpse in the published snapshot (21.9 in
+  the world query), over the old 8-unit `BierReach`. The old UI demanded both
+  corpse and caster within 8 of a bed, so `Turn` was correctly greyed under
+  those old constants rather than from a failed skill check.
+- **Fix:** the right-click action is an order, so its caster command range is
+  now **100 units** (`VampireTurningSystem.TurnReach`) and the bed's ritual
+  area is **30 units from the corpse** (`BierReach`). The caster no longer has
+  to stand beside the bed; the corpse still must be beside a completed,
+  player-faction-owned vanilla bed. Same race, dead-target, Hunger ≥0.5,
+  strict Vampirism > Strength and squad gates are unchanged.
+- **Clearer grey row:** the snapshot UI now evaluates the same distances and
+  skill/Hunger checks and puts the current blocker in the unavailable row's
+  caption (for example "Turn - place the corpse beside a completed owned
+  bed"). Added `hemo-debug-turn-info <target>` which prints offered/available,
+  block flags, Hunger, skill, target distance and nearest-bed distance.
+- **Exact-quicksave live verification after the fix:** `hemo-debug-turn-info
+  c:56.0` reported `offered=True;available=True;blocks=None;hunger=2.987;
+  vampSkill=51.2;strength=-1.0;targetDistance=80.3;
+  nearestBedDistance=21.7;turnReach=100;bierReach=30`. The queued Turn then
+  returned `turning.turned=1;turning.rejected=0; target=56.0;
+  race=hemopepsia.vampire.17-gamedata.quack; squad=2; tick=1`. The same
+  `Cloud Ninja c:56.0` became `state=alive; player=true; faction=Nossie Crew`;
+  actor Hunger fell `2.987 -> 2.487`; the next status showed
+  `vampirism.applied=2` (sun exposure was 0 at this indoor/nighttime sample).
+- **Feed remains a separate rule:** the grey Feed row on this corpse is
+  expected because feeding still requires remaining blood, and the Cloud
+  Ninja died from the fatal vampire bite with depleted blood. Turn requires a
+  dead target and does not require remaining blood.
+- **Verification:** clean Debug/Release builds, **101/101 tests**, 0.58.0
+  mod-check on extracted and installed 0.1.9 archive PASS. Archive size
+  57,290 bytes; SHA-256
+  `b59153ac2ef1265d4d135d77ff15b9b4aa0f2fd30294831a065248a5c00f17bc`.
+
+## D43 — 0.1.10: Turn becomes a 20-second walk-up feeding ritual
+
+Implemented the user's five feeding/Turn refinements.
+
+- **20-unit active range:** `VampireFeedSystem.FeedReach` is now 20 units
+  (feeding start and continuation use it), and `VampireTurningSystem.TurnReach`
+  is 20 units for the Turn command. The Turn order is only offered/valid when
+  the selected vampire is within 20 of the dead target; once started, its
+  approach path may route around a building and is not cancelled for leaving
+  that radius before reaching the target.
+- **Dead target must be in a bed:** serial validation requires
+  `target.InSomething == HeldState.Bed`; the snapshot row requires
+  `target.BedPosition` and greys with "Turn - place the corpse inside a bed"
+  otherwise. Any bed allowed by the game's own put-in-bed levers is accepted.
+  Removed the bed-owner check and the whole prior bed-record/owner/completion
+  scan. Old `BierReach`, `BedRecordIds`/`IsBedRecordId`, `TryFindBier`, UI
+  `NearestBierDistance`/`BedDistance`/`NoBed` and the old `SpendHunger`
+  immediate-cost helper are gone.
+- **Walk-up ritual with hard-linked Feed animation:**
+  `VampireTurningSystem` is now an `ITaskOwner`/`IOrderOwner`/`IOrderSteps`
+  using hidden one-shot Turn row 1001. Clicking valid Turn queues an order,
+  walks the vampire to the target (approach contact 4 units), then plays the
+  shared `VampireFeedSystem.ShowFeedingClip` (the existing "medic" Feed clip,
+  expiry/refresh identical). Both Feed and Turn call the same helper and the
+  same `ClearFeedingClip` helper, so replacing the Feed presentation in that
+  helper carries Turn with it. Added `context.AddJobType(TurnRow, "Turn")`.
+- **Gradual Hunger drain / penalty:** total cost stays `0.5` internal
+  (50 HUD points), now drained continuously over `RitualSeconds = 20`
+  normal-speed seconds using `world.TickSeconds` proportionally
+  (`VampireTurningRules.HungerDrainPerSecond/PerTick`; the old immediate
+  subtraction was removed). A task replacement/order loss, target leaving the
+  bed or dying state, caster invalid/combat, lost reach >20 during draining,
+  or insufficient remaining Hunger interrupts the ritual: the target is not
+  turned and the already-drained Hunger is not refunded. Only after the full
+  drain does the unchanged D40/D41 race+revive+player-squad commit run.
+- **Live 0.58.0 quicksave verification (in-memory copy):** first
+  `hemo-debug-putinbed c:56.0` placed the dead Cloud Ninja in the first free
+  nearby bed (the nearest occupied bed was skipped). Snapshot then reported
+  `offered=True; available=True; blocks=None; targetDistance=4.2; inBed=True;
+  turnReach=20; ritualSeconds=20`. After the command, the caster approached,
+  `turning.started=1` at tick 249 while Hunger was unchanged (`2.987`), then
+  Hunger fell gradually (`2.862` at tick 390). The Turn completed at tick 849
+  (600 ticks = 20 s), `turning.turned=1; turning.interrupted=0;
+  race=hemopepsia.vampire.17-gamedata.quack; squad=2`; Cloud Ninja `c:56.0`
+  became `state=alive; player=true; faction=Nossie Crew`, and caster Hunger
+  was `2.483` (50 HUD points ritual drain plus normal ambient loss).
+  An interrupted run (move order during the drain) reported
+  `turning.interrupted=1; turning.turned=0`, target still `state=dead;
+  faction=Black Desert Ninjas`, and Hunger remained at the partial value
+  `2.862` (not refunded).
+- **Verification:** clean Debug/Release builds, **101/101 tests** (including
+  the new 20-second/600-tick drain test), 0.58.0 mod-check on extracted and
+  installed 0.1.10 archive PASS. Archive size 60,363 bytes; SHA-256
+  `081129bdd32a657269288ef84b55f2a7f9dfedb051b994a63101f274d0449685`.
+  The `hemo-debug-putinbed` console helper is a local verification aid only.
+
+## D44 — 0.1.11: greyed Turn explains itself through game messages
+
+The Turn menu row is now always captioned exactly **"Turn"**. Failure
+explanations moved off the action button and into the game's native message
+feed, and are posted only when the greyed-out Turn row is clicked.
+
+- **Clickable grey instead of swallowed unavailable:** snapshot-invalid Turn
+  rows keep the grey visual but use `UiMenuVerb.Colour` (0.60 grey) while
+  leaving `Unavailable` false. With the default "Greyed" menu setting,
+  `Unavailable=true` makes a plain click do nothing, so it could never show an
+  explanation. The row remains visibly grey and a click now reaches our
+  action.
+- **Snapshot reasons become native messages:** the Turn click closure chooses
+  between `TurnCommand` (available) and the new
+  `TurnFailureNoticeCommand(actor,target,message)`. Unavailable clicks combine
+  all current snapshot blockers into a readable message, for example
+  "Turn failed: Place the dead character inside a bed." or the Hunger/skill/
+  distance equivalents. `VampireTurningSystem.Inputs` runs `world.Post` on the
+  next inputs step (game messaging system); no ritual/order starts and
+  `turning.turned/rejected` remain unchanged. Available Turn clicks still
+  enqueue the normal `TurnCommand` with no message. The debug
+  `hemo-debug-turn` command now mirrors this grey-click notice path when the
+  snapshot row is unavailable.
+- **Live 0.58.0 verification:** spawned a living player Scorchlander Vampire
+  at the safe base and a dead Holy Citizen 2.8 units away, outside any bed;
+  snapshot reported `offered=True;available=False;blocks=NotInBed;
+  targetDistance=2.8;inBed=False`. The unavailable Turn path queued only a
+  notice; status showed `turning.last=[notice:actor=391.0;target=392.0;
+  text=Turn failed: Place the dead character inside a bed.]` while the target
+  remained `state=dead` and `turned/rejected` were both 0. The game log
+  recorded `relations Turn failed: Place the dead character inside a bed.`
+- **Verification:** clean Debug/Release builds, **101/101 tests**, 0.58.0
+  mod-check on extracted and installed 0.1.11 archive PASS. Archive size
+  61,327 bytes; SHA-256
+  `a4fd64f7588491369de6a89f93a76d5abdaa808b9dc586d79385d06d0dc3cee8`.
+
+## D45 — 0.2.0: adopt Meitou 0.60.0
+
+Adopted Meitou **0.60.0** and, at the user's explicit request, moved the mod
+version from 0.1.11 to **0.2.0** (the explicit bump overrides the normal
+no-version-bump rule for Meitou adoptions).
+
+- **Pins:** `Meitou.References` in `Hemopepsia.Meitou.csproj` is 0.60.0;
+  manifest `gameVersion` is `>=0.60.0 <0.61.0`. The v0.60.0 modding manual
+  still reports code-mod API 11, so `apiVersion` remains 11.
+  `ModIdentity.Version` and manifest `version` are now 0.2.0.
+- **Docs:** synced 119 v0.60.0 docs files from the public
+  `VlcekM/MeitouClient` tag `v0.60.0` (commit c088a37...) into the shared
+  per-user cache. Updated current-version pins in README, SETUP, AGENTS and
+  the DESIGN basis; historical 0.58.0 records remain historical.
+- **Compatibility:** Debug and Release builds against the new reference
+  assemblies are clean with no source API changes required. Updated the
+  packaged-manifest test expectation to the new 0.60.x game range.
+- **Verification:** **101/101 tests**; Release archive was rebuilt and
+  `meitou-tools` 0.60.0 `mod-check` PASS for 120 ticks on both the extracted
+  0.2.0 archive and the installed build. Archive size 61,325 bytes; SHA-256
+  `afdb521fe08d8b882c8b2eef684734b0a65479cd9971a8f9360496fa92920f7f`.
+- This commit also includes the previously local-only implementation work
+  from D38 through D44 (automatic feeding, per-region sun weather, Turning
+  and Turn messages), as explicitly requested for commit and push.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-30 | **D45 — 0.2.0 adopt Meitou 0.60.0.** Updated `Meitou.References` to 0.60.0, manifest `gameVersion >=0.60.0 <0.61.0` (API 11 unchanged), synced v0.60.0 docs, updated current pin docs and manifest test. User-requested mod bump to 0.2.0. 101/101 tests; Debug/Release; 0.60.0 mod-check on extracted archive and installed build PASS. |
+| 2026-12-30 | **D44 — 0.1.11 Turn failure explanations via game messages.** Button label is always "Turn"; unavailable rows keep grey appearance via custom `Colour` and remain clickable (`Unavailable=false`). Click queues `TurnFailureNoticeCommand` with combined snapshot reasons; Inputs calls `world.Post`, starting no ritual. Available clicks still enqueue TurnCommand with no message. Live probe: outside-bed target → native "Turn failed: Place the dead character inside a bed." message logged, target remains dead, turned/rejected 0. 101/101 tests, 0.1.11 archive/installed PASS. |
+| 2026-12-30 | **D43 — 0.1.10 Turn ritual refinements.** FeedReach/TurnReach = 20; Turn now requires the dead target inside any game-permitted bed (removed bed ownership/record scans). Valid Turn queues a hidden task: caster walks to target, shares Feed's `ShowFeedingClip`/`ClearFeedingClip` hard link, drains the existing 0.5 Hunger over 20 normal-speed seconds, then applies the same in-place race/revive/squad commit. Interruption before completion leaves target dead and keeps partial Hunger loss. Removed obsolete bed-distance and immediate-cost code; added 600-tick drain test (101/101). Live quicksave probe: started tick249, completed tick849, target alive/player/Nossie Crew; interrupted probe left target dead and Hunger 2.862. Archive 0.1.10, mod-check PASS. |
+| 2026-12-30 | **D42 — 0.1.9 Turn proximity correction from quicksave.** Diagnosed user's greyed Turn: selected caster was 80.3 units from the dead Cloud Ninja and nearest qualifying bed 21.7 units from the corpse, exceeding old 8-unit actor/bed reach; skill/race/Hunger had passed. Widened order caster range to 100 units and bed area to 30 units from the target only (caster need not stand by bed); UI caption now states blockers and `hemo-debug-turn-info` added. Exact-quicksave headless Turn succeeded: c:56.0 alive/player/Nossie Crew in squad2, actor Hunger 2.987→2.487, vampirism.applied=2. Feed remains unavailable on the blood-depleted corpse by design. 101/101 tests, 0.1.9 archive/installed PASS. |
+| 2026-12-30 | **D41 — 0.1.8 Turn accepts dead player-owned same-faction NPCs.** Removed the `target.IsPlayer` exclusion from serial validation, snapshot Turn row and squad preflight. A player-owned dead target is restored from `__DEAD_SQUAD__` and moved through `SquadManagement.Move`/`MoveToSquadCommand` into the caster's active player squad; non-player targets still use `JoinPlayerSquad`. Live 0.58.0 proof: killed player-faction `c:392.0` → Turned in place → alive/player/Hell's Bells in squad2, actor Hunger 2.000→1.500, vampire systems applied. 101/101 tests, archive/installed mod-check PASS, version 0.1.8. |
+| 2026-12-30 | **D40 — 0.1.7 in-place Turn.** Added right-click Turn for a dead NPC using strict living-player-vampire, clone-race, strictly-higher Vampirism than target Strength, 0.5 Hunger, proximity and completed player-owned-bed gates. The same runtime character changes to the vampire clone race through ApplyAppearance/keepMedical, is revived with Resuscitate, has corpse/unique state cleaned, joins the caster's player squad, and then receives normal Vampirism/sun/auto-feed logic. Clone/spawn route discarded. Live 0.58.0 success and low-level rejection verified (Hunger 2.000→1.500 only on success); 101/101 tests, archive and installed mod-check PASS, version 0.1.7. |
+| 2026-12-30 | **D39 — 0.1.6 multi-vampire automatic-feed reach fix and per-character sun weather.** Automatic feeds re-approach a displaced target instead of ending at target-out-of-reach (simultaneous two-vampire probe now ends autoFullStops=2). Sun exposure uses each character's region weather definition/strength for cloud/rain protection with camera sample fallback; same-victim credit rechecked (serial slow-world guard makes it safe, no change). 91/91 tests, archive/installed mod-check, local version 0.1.6. |
+| 2026-12-30 | **D38 — 0.1.5 automatic feeding with vanilla no-crime target filter and Hold gate.** Inactive player-faction vampires below HUD Hunger 220 scan every 15 ticks for the nearest legal-loot target (`!CrimeSystem.IsLootTheft`) within 100 units, use hidden automatic second-list one-shots with no Assault marking and no job-list row, stop at full Hunger or depletion, and yield to Hold/selection/orders; a 300-tick runtime retry cooldown prevents failed-walk churn. Added threshold test (91/91), diagnostics/debug Hunger command, docs, archive 0.1.5 and live 0.58.0 checks (Hold blocks; closer illegal Holy Citizen skipped; farther legal Goat fed to full with pending=False). |
 | 2026-12-30 | **D37 — 0.1.4 Fatal vampire bite message overlay.** Validated player-vampire drain kills are tagged for presentation only; native `DeathCause.BloodLoss` is preserved. Patch `SquadManagement.DeathMessage` and `DownLog.Text` to show "Fatal vampire bite" for the tagged death, and show the label plus `nativeCause=BloodLoss` in our status line. Added a Core label/message test (86/86), rebuilt and verified the archive, live headless check. |
 | 2026-12-30 | **D36 — planning only: custom Fatal vampire bite death cause.** Inspected the closed `DeathCause` enum and all runtime consumers; recommended keeping native `BloodLoss` and overlaying a mod label, with an optional high undefined-enum sentinel only for a validated drain kill plus print-message patches. No code/version/archive change. Local only. |
 | 2026-12-30 | **D35 — planning-only roadmap for autonomous feeding, multi-NPC readiness and Turning.** Documented feasibility, runtime leads, restrictions, alternatives and acceptance tests in `DESIGN.md`; in-place Turn recommended over a high-risk spawn-copy, existing bed as first bier, auto feeding on the hidden second-list order path. No code/version/archive change. Local only. |

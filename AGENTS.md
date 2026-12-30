@@ -24,8 +24,8 @@ The machine-specific locations below use placeholders:
 - Meitou/Kenshi: `[Kenshi installation folder]`
 - Meitou tools: `[Meitou tools folder]\meitou-tools.exe`
 - Installed playable mod folder: `[Kenshi installation folder]\mods\Hemopepsia`
-- Package reference: `Meitou.References` **0.58.0**
-- Manifest range: `gameVersion >=0.58.0 <0.59.0`, `apiVersion` 11
+- Package reference: `Meitou.References` **0.60.0**
+- Manifest range: `gameVersion >=0.60.0 <0.61.0`, `apiVersion` 11
 - Shared per-user tools: `[Meitou shared folder]` — the .NET 11 SDK is
   `dotnet\dotnet.exe`; versioned docs are `docs\v<version>\`
   (`MEITOU_SHARED_ROOT` or `-SharedRoot` overrides the root).
@@ -57,7 +57,7 @@ From the repository root in Git Bash:
 Then from PowerShell:
 
 ```powershell
-.\scripts\verify-release.ps1 -Version 0.58.0 -Saves [savegame] -Label postdeploy -Installed
+.\scripts\verify-release.ps1 -Version 0.60.0 -Saves [savegame] -Label postdeploy -Installed
 ```
 
 `scripts/verify-release.ps1` runs `meitou-tools mod-check` against the packaged
@@ -67,8 +67,8 @@ Meitou launcher / `mods.cfg` like any other mod.
 
 ## Knowledge base and tools
 
-- The full Meitou **v0.58.0** docs snapshot is in
-  `[Meitou shared folder]\docs\v0.58.0\` (119 files, including
+- The full Meitou **v0.60.0** docs snapshot is in
+  `[Meitou shared folder]\docs\v0.60.0\` (119 files, including
   `modding.md`, the code-mod API reference).
 - `Hemo Wishlist.txt` is the desired functionality; `DESIGN.md` records the
   feasibility assessment, design decisions and implementation status. Read
@@ -78,7 +78,7 @@ Meitou launcher / `mods.cfg` like any other mod.
 - `scripts/deploy.sh`, `scripts/verify-release.ps1` and
   `scripts/sync-meitou-docs.ps1` are adapted to the Hemopepsia paths.
 - The shared per-user `.NET` SDK, shared read-only docs cache and the Meitou
-  v0.58.0 install provide the build, test and headless verification toolchain.
+  v0.60.0 install provide the build, test and headless verification toolchain.
   The tools are shared infrastructure; no source, runtime state, save data or
   install folder is linked to another mod workspace.
 - Secrets and per-machine provider config (`providers.json`) are git-ignored

@@ -29,12 +29,14 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
 {
     public const int RowNumber = 1000;
     public static readonly TaskType Row = (TaskType)RowNumber;
-    private const float FeedReach = 4.0f;
+    internal const float FeedReach = 20.0f;
     private const long CrimeRefreshTicks = 15;
     private const long RetryApproachTicks = 15;
-    private const string FeedingClipName = "medic";
+    internal const string FeedingClipName = "medic";
     private const long MaxPendingCreditTicks = 300;
     private const long FatalBiteMarkerTicks = 300;
+    private const long AutoScanIntervalTicks = 15;
+    private const long AutoFailureCooldownTicks = 300;
     private const uint FeedSaveMagic = 0x484D464Au;
     private const int FeedSaveVersion = 1;
 
@@ -56,6 +58,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         public long NextApproachTick { get; set; }
         public bool NeedsKidnapRoll { get; set; }
         public bool OneShot { get; set; }
+        public bool Automatic { get; set; }
         public ModClip? AppliedClip { get; set; }
         public string StopReason { get; set; } = "";
     }
@@ -66,10 +69,11 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         public bool NeedsKidnapRoll { get; } = needsKidnapRoll;
     }
 
-    private sealed class OneShotFeed(FeedIntent intent, OrderEntry order)
+    private sealed class OneShotFeed(FeedIntent intent, OrderEntry order, bool automatic)
     {
         public FeedIntent Intent { get; } = intent;
         public OrderEntry Order { get; } = order;
+        public bool Automatic { get; } = automatic;
     }
 
     private sealed class PermanentFeedIntent(
@@ -99,6 +103,8 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     private readonly List<(LastingId Actor, LastingId Target, bool NeedsKidnapRoll)> _loadedJobIntents = new();
     private readonly Dictionary<CharacterId, PendingKillCredit> _pendingKillCredit = new();
     private readonly Dictionary<CharacterId, long> _fatalBiteVictims = new();
+    private readonly Dictionary<CharacterId, long> _autoRetryAt = new();
+    private long _nextAutoScanTick;
     private int _started;
     private int _completed;
     private int _failedRolls;
@@ -106,6 +112,10 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     private int _attributedDeaths;
     private int _jobChecks;
     private int _jobStarts;
+    private int _autoQueued;
+    private int _autoStarted;
+    private int _autoFullStops;
+    private string _lastAutoEvent = "none";
     private string _lastEvent = "none";
     private float _lastChance;
     private float _lastRoll = -1f;
@@ -142,6 +152,14 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             {
                 QueueFeedJob(world, start);
             }
+            else if (command is SetHungerCommand hunger)
+            {
+                if (world.Characters.TryResolveNext(hunger.Actor, out int slot)
+                    && world.Characters.Cold(slot)?.Medical is { } medical)
+                {
+                    medical.Hunger = hunger.Hunger;
+                }
+            }
         }
     }
 
@@ -151,10 +169,6 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         PrunePendingKillCredits(world);
         PruneFatalBiteVictims(world);
         PruneFeedIntents(world);
-        if (_active.Count == 0)
-        {
-            return;
-        }
 
         foreach ((int actorSlot, ActiveFeed feed) in _active.ToArray())
         {
@@ -200,6 +214,8 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
                 UpdateFeeding(world, actorSlot, feed, actor, actorHot, actorMedical, target, targetMedical);
             }
         }
+
+        UpdateAutomaticFeeding(world);
     }
 
     public void Died(World world, in CharacterDeath death)
@@ -362,6 +378,20 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
                 continue;
             }
 
+            if (shot.Automatic
+                && (world.Players.Selects(actorId) || Orders.Holding(actor) || actor.OrderQueue.Count > 0))
+            {
+                if (_active.TryGetValue(actorSlot, out ActiveFeed? blocked) && blocked.OneShot)
+                {
+                    Finish(world, actorSlot, "auto-feed-blocked");
+                }
+                else
+                {
+                    RemoveOneShot(world, actorId);
+                }
+                continue;
+            }
+
             if (!actor.SecondList.Contains(shot.Order))
             {
                 if (_active.TryGetValue(actorSlot, out ActiveFeed? active) && active.OneShot)
@@ -376,7 +406,8 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             bool targetValid = world.Characters.TryResolveNext(shot.Intent.Target, out int targetSlot)
                 && world.Characters.Cold(targetSlot) is { } target
                 && target.Medical is { } targetMedical
-                && IsEligibleTarget(world, actorSlot, targetSlot, target, targetMedical, out _);
+                && IsEligibleTarget(world, actorSlot, targetSlot, target, targetMedical, out _)
+                && (!shot.Automatic || IsAutomaticTargetAllowed(world, actor, target));
             if (!IsActorFeedable(actor, actorMedical) || !targetValid)
             {
                 if (_active.TryGetValue(actorSlot, out ActiveFeed? active) && active.OneShot)
@@ -399,9 +430,9 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             : FormattableString.Invariant(
                 $"{first.Phase};{first.Target};capacity={first.Capacity:F3};startBlood={first.StartBlood:F3}");
         string counts = FormattableString.Invariant(
-            $"active={_active.Count};first=[{firstText}];started={_started};completed={_completed};failedRolls={_failedRolls};credited={_attributedDeaths};intents={_jobIntents.Count};oneShots={_oneShots.Count};jobChecks={_jobChecks};jobStarts={_jobStarts}");
+            $"active={_active.Count};first=[{firstText}];started={_started};completed={_completed};failedRolls={_failedRolls};credited={_attributedDeaths};intents={_jobIntents.Count};oneShots={_oneShots.Count};jobChecks={_jobChecks};jobStarts={_jobStarts};autoActive={_active.Values.Count(feed => feed.Automatic)};autoOneShots={_oneShots.Values.Count(shot => shot.Automatic)};autoQueued={_autoQueued};autoStarted={_autoStarted};autoFullStops={_autoFullStops};autoRetry={_autoRetryAt.Count}");
         return counts + FormattableString.Invariant(
-            $";chance={_lastChance:F1};roll={_lastRoll:F1};blood={_lastBlood:F4};last=[{_lastEvent}]");
+            $";chance={_lastChance:F1};roll={_lastRoll:F1};blood={_lastBlood:F4};last=[{_lastEvent}];autoLast=[{_lastAutoEvent}]");
     }
 
     public void Write(Stream stream)
@@ -551,7 +582,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     {
         if (_oneShots.TryGetValue(actor.Id, out OneShotFeed? existing))
         {
-            if (existing.Intent.Target.Equals(targetId))
+            if (!existing.Automatic && existing.Intent.Target.Equals(targetId))
             {
                 _lastEvent = FormattableString.Invariant(
                     $"start-requested:already-queued;actor={actor.Id};target={targetId}");
@@ -575,7 +606,8 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             Point = world.Characters.Next[targetSlot].Position,
             Detail = needsKidnapRoll,
         };
-        _oneShots[actor.Id] = new OneShotFeed(new FeedIntent(targetId, needsKidnapRoll), order);
+        _oneShots[actor.Id] =
+            new OneShotFeed(new FeedIntent(targetId, needsKidnapRoll), order, automatic: false);
         actor.SecondList.Add(order);
         _lastEvent = FormattableString.Invariant(
             $"feed-order-queued:actor={actor.Id};target={targetId}");
@@ -756,10 +788,16 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             return OrderCheck.Blocked();
         }
 
+        if (shot.Automatic && Orders.Holding(actor))
+        {
+            return OrderCheck.Blocked();
+        }
+
         if (!world.Characters.TryResolveNext(shot.Intent.Target, out int targetSlot)
             || world.Characters.Cold(targetSlot) is not { } target
             || target.Medical is not { } targetMedical
-            || !IsEligibleTarget(world, slot, targetSlot, target, targetMedical, out _))
+            || !IsEligibleTarget(world, slot, targetSlot, target, targetMedical, out _)
+            || (shot.Automatic && !IsAutomaticTargetAllowed(world, actor, target)))
         {
             return OrderCheck.Gone;
         }
@@ -790,14 +828,23 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     private void Started(World world, int actorSlot, in TaskRequest request)
     {
         CharacterId actor = world.Characters.IdOf(actorSlot);
+        bool oneShot = request.Job < 0;
+        bool automatic = oneShot
+            && _oneShots.TryGetValue(actor, out OneShotFeed? startedShot)
+            && startedShot.Automatic;
         var feed = new ActiveFeed(actor, request.Target)
         {
             StartTick = world.Tick,
             NeedsKidnapRoll = request.Detail is true,
-            OneShot = request.Job < 0,
+            OneShot = oneShot,
+            Automatic = automatic,
         };
         _active[actorSlot] = feed;
         _started++;
+        if (automatic)
+        {
+            _autoStarted++;
+        }
         _lastEvent = FormattableString.Invariant($"approaching:actor={actor};target={request.Target}");
 
         MovementSystem? movement = world.SystemOf<MovementSystem>();
@@ -823,6 +870,10 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         ClearFeedingClip(world, actorSlot, feed);
         _lastEvent = FormattableString.Invariant(
             $"ended:{reason};why={why};tick={world.Tick};blood={_lastBlood:F4}");
+        if (feed.Automatic && reason != TaskEnd.Replaced && feed.StopReason.Length == 0)
+        {
+            RecordAutomaticRetry(world, feed.Actor, why);
+        }
         if (reason != TaskEnd.Replaced && feed.OneShot)
         {
             RemoveOneShot(world, feed.Actor);
@@ -852,7 +903,9 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             return;
         }
 
-        if (actor.Running?.Row == Row && actor.WalkEnd == WalkEnd.None)
+        if (actor.Running is { Task: CharacterTask.GoTo } running
+            && running.Row == Row
+            && actor.WalkEnd == WalkEnd.None)
         {
             return;
         }
@@ -900,6 +953,12 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             || !IsEligibleTarget(world, actorSlot, targetSlot, target, targetMedical, out float capacity))
         {
             Finish(world, actorSlot, "target-no-longer-eligible");
+            return;
+        }
+
+        if (feed.Automatic && !IsAutomaticTargetAllowed(world, actor, target))
+        {
+            Finish(world, actorSlot, "auto-target-would-be-crime");
             return;
         }
 
@@ -969,7 +1028,14 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             }
         }
 
-        bool feedingIsCriminal = MarkAssault(world, actorSlot, targetSlot, target);
+        bool feedingIsCriminal = feed.Automatic
+            ? false
+            : MarkAssault(world, actorSlot, targetSlot, target);
+        if (feed.Automatic)
+        {
+            _lastAutoEvent = FormattableString.Invariant(
+                $"auto-feeding:actor={feed.Actor};target={feed.Target};pending={actor.Pending is not null};tick={world.Tick}");
+        }
         if (!feedingIsCriminal)
         {
             VampireWitnessRemarks.TryReact(world, actorSlot, targetSlot, actor, _purpose);
@@ -1001,6 +1067,16 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         CharacterHot targetHot = world.Characters.Next[targetSlot];
         if (DistanceXz(actorHot.Position, targetHot.Position) > FeedReach + 1f)
         {
+            if (feed.Automatic)
+            {
+                // Bodies and living targets can be nudged by nearby pawns
+                // during a feed. Re-approach instead of abandoning a valid
+                // automatic target on a small displacement.
+                feed.Phase = FeedPhase.Approaching;
+                feed.NextApproachTick = 0;
+                return;
+            }
+
             Finish(world, actorSlot, "target-out-of-reach");
             return;
         }
@@ -1011,16 +1087,27 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             return;
         }
 
-        var clip = new ModClip(FeedingClipName, world.Tick + 1);
-        actor.ModClip = clip;
-        feed.AppliedClip = clip;
+        if (feed.Automatic && !IsAutomaticTargetAllowed(world, actor, target))
+        {
+            Finish(world, actorSlot, "auto-target-would-be-crime");
+            return;
+        }
+
+        feed.AppliedClip = ShowFeedingClip(world, actor);
 
         double tickSeconds = world.TickSeconds;
         targetMedical.Blood -= (float)VampireFeedingRules.BloodDrainPerTick(feed.Capacity, tickSeconds);
         _lastBlood = targetMedical.Blood;
         actorMedical.Hunger = VampireFeedingRules.AddHunger(actorMedical.Hunger, tickSeconds);
 
-        if (world.Tick >= feed.NextCrimeTick)
+        if (feed.Automatic && VampireFeedingRules.IsFullHunger(actorMedical.Hunger))
+        {
+            _autoFullStops++;
+            Finish(world, actorSlot, "hunger-full");
+            return;
+        }
+
+        if (!feed.Automatic && world.Tick >= feed.NextCrimeTick)
         {
             feed.NextCrimeTick = world.Tick + CrimeRefreshTicks;
             MarkAssault(world, actorSlot, targetSlot, target);
@@ -1162,6 +1249,219 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         }
     }
 
+    /// <summary>
+    /// The same consequence-free looting predicate the crime system uses for
+    /// downed bodies. Automatic feeding only chooses targets for which this is
+    /// false, and never invokes the manual Feed Assault marking.
+    /// </summary>
+    private static bool IsAutomaticTargetAllowed(World world, CharacterCold actor, CharacterCold target) =>
+        !CrimeSystem.IsLootTheft(world, actor, target);
+
+    private static bool HasAnyFeedJob(CharacterCold actor)
+    {
+        foreach (PermaJob job in actor.Jobs)
+        {
+            if (job.Type == Row)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private bool HasPermanentFeedIntent(CharacterId actorId)
+    {
+        foreach (var key in _jobIntents.Keys)
+        {
+            if (key.Actor.Equals(actorId))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void PruneAutomaticRetries(World world)
+    {
+        foreach ((CharacterId actorId, long retryAt) in _autoRetryAt.ToArray())
+        {
+            if (world.Tick >= retryAt || !world.Characters.TryResolveNext(actorId, out _))
+            {
+                _autoRetryAt.Remove(actorId);
+            }
+        }
+    }
+
+    private void RecordAutomaticRetry(World world, CharacterId actorId, string why)
+    {
+        long tick = world.Tick;
+        bool pending = world.Characters.TryResolveNext(actorId, out int actorSlot)
+            && world.Characters.Cold(actorSlot)?.Pending is not null;
+        _lastAutoEvent = FormattableString.Invariant(
+            $"auto-finished:actor={actorId};why={why};pending={pending};tick={tick}");
+        if (why is "hunger-full" or "depleted" or "auto-feed-blocked")
+        {
+            return;
+        }
+
+        _autoRetryAt[actorId] = tick + AutoFailureCooldownTicks;
+    }
+
+    private void UpdateAutomaticFeeding(World world)
+    {
+        PruneAutomaticRetries(world);
+        if (world.Tick < _nextAutoScanTick)
+        {
+            return;
+        }
+
+        _nextAutoScanTick = world.Tick + AutoScanIntervalTicks;
+        CharacterTable characters = world.Characters;
+        var claimedTargets = new HashSet<CharacterId>();
+        foreach (ActiveFeed active in _active.Values)
+        {
+            claimedTargets.Add(active.Target);
+        }
+        foreach (OneShotFeed shot in _oneShots.Values)
+        {
+            claimedTargets.Add(shot.Intent.Target);
+        }
+        foreach (PermanentFeedIntent intent in _jobIntents.Values)
+        {
+            claimedTargets.Add(intent.Target);
+        }
+
+        for (int actorSlot = 0; actorSlot < characters.HighWater; actorSlot++)
+        {
+            CharacterCold? actor = characters.Cold(actorSlot);
+            MedicalState? medical = actor?.Medical;
+            if (actor is null
+                || medical is null
+                || !actor.IsPlayer
+                || !VampireFeedPolicy.ShouldSeekAutomaticFeed(medical.Hunger)
+                || !IsActorFeedable(actor, medical))
+            {
+                continue;
+            }
+
+            CharacterId actorId = actor.Id;
+            if (world.Players.Selects(actorId)
+                || Orders.Holding(actor)
+                || actor.OrderQueue.Count > 0
+                || actor.SecondList.Count > 0
+                || actor.InCombat
+                || actor.Fleeing
+                || actor.IsImprisoned
+                || actor.Gunning is not null
+                || !actor.CarriedBy.IsNone
+                || _active.ContainsKey(actorSlot)
+                || _oneShots.ContainsKey(actorId)
+                || _autoRetryAt.ContainsKey(actorId)
+                || HasPermanentFeedIntent(actorId)
+                || HasAnyFeedJob(actor))
+            {
+                continue;
+            }
+
+            CharacterId targetId =
+                FindAutomaticFeedTarget(world, actorSlot, actor, claimedTargets, out int targetSlot);
+            if (targetId.IsNone)
+            {
+                continue;
+            }
+
+            QueueAutomaticFeed(world, targetSlot, actor, targetId);
+            claimedTargets.Add(targetId);
+        }
+    }
+
+    private static CharacterId FindAutomaticFeedTarget(
+        World world,
+        int actorSlot,
+        CharacterCold actor,
+        HashSet<CharacterId> claimedTargets,
+        out int targetSlot)
+    {
+        targetSlot = -1;
+        CharacterTable characters = world.Characters;
+        CharacterHot actorHot = characters.Next[actorSlot];
+        float limitSquared = VampireFeedPolicy.AutomaticFeedSearchRadius
+            * VampireFeedPolicy.AutomaticFeedSearchRadius;
+        float bestSquared = float.PositiveInfinity;
+        CharacterId best = CharacterId.None;
+
+        for (int slot = 0; slot < characters.HighWater; slot++)
+        {
+            if (slot == actorSlot)
+            {
+                continue;
+            }
+
+            CharacterCold? target = characters.Cold(slot);
+            if (target is null)
+            {
+                continue;
+            }
+
+            CharacterId targetId = target.Id;
+            if (targetId.IsNone || claimedTargets.Contains(targetId))
+            {
+                continue;
+            }
+
+            CharacterHot hot = characters.Next[slot];
+            float dx = hot.Position.X - actorHot.Position.X;
+            float dz = hot.Position.Z - actorHot.Position.Z;
+            float distanceSquared = (dx * dx) + (dz * dz);
+            if (!float.IsFinite(distanceSquared)
+                || distanceSquared > limitSquared
+                || distanceSquared > bestSquared
+                || (distanceSquared == bestSquared && slot > targetSlot))
+            {
+                continue;
+            }
+
+            if (target.Medical is not { } targetMedical
+                || !IsEligibleTarget(world, actorSlot, slot, target, targetMedical, out _)
+                || !IsAutomaticTargetAllowed(world, actor, target))
+            {
+                continue;
+            }
+
+            bestSquared = distanceSquared;
+            targetSlot = slot;
+            best = targetId;
+        }
+
+        return best;
+    }
+
+    private void QueueAutomaticFeed(
+        World world,
+        int targetSlot,
+        CharacterCold actor,
+        CharacterId targetId)
+    {
+        if (_oneShots.ContainsKey(actor.Id) || actor.SecondList.Count > 0)
+        {
+            return;
+        }
+
+        var order = new OrderEntry(Row, this)
+        {
+            Target = targetId,
+            Point = world.Characters.Next[targetSlot].Position,
+            Detail = false,
+        };
+        _oneShots[actor.Id] =
+            new OneShotFeed(new FeedIntent(targetId, needsKidnapRoll: false), order, automatic: true);
+        actor.SecondList.Add(order);
+        _autoQueued++;
+        _lastAutoEvent = FormattableString.Invariant(
+            $"auto-feed-queued:actor={actor.Id};target={targetId};tick={world.Tick}");
+        DecisionSystem.Request(actor);
+    }
+
     private void Finish(World world, int actorSlot, string why)
     {
         if (!_active.TryGetValue(actorSlot, out ActiveFeed? feed))
@@ -1186,6 +1486,10 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         {
             _lastEvent = FormattableString.Invariant($"finished:why={why};tick={world.Tick};blood={_lastBlood:F4}");
         }
+        if (feed.Automatic)
+        {
+            RecordAutomaticRetry(world, feed.Actor, why);
+        }
         if (feed.OneShot)
         {
             RemoveOneShot(world, feed.Actor);
@@ -1207,17 +1511,32 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
 
     private static void ClearFeedingClip(World world, int actorSlot, ActiveFeed feed)
     {
-        if (feed.AppliedClip is not { } applied)
+        ModClip? applied = feed.AppliedClip;
+        ClearFeedingClip(world, actorSlot, ref applied);
+        feed.AppliedClip = applied;
+    }
+
+    /// <summary>Shared Feed presentation: Turn uses this same helper so animation changes carry over.</summary>
+    internal static ModClip ShowFeedingClip(World world, CharacterCold actor)
+    {
+        var clip = new ModClip(FeedingClipName, world.Tick + 1);
+        actor.ModClip = clip;
+        return clip;
+    }
+
+    internal static void ClearFeedingClip(World world, int actorSlot, ref ModClip? applied)
+    {
+        if (applied is not { } clip)
         {
             return;
         }
 
-        if (world.Characters.Cold(actorSlot) is { } actor && actor.ModClip == applied)
+        if (world.Characters.Cold(actorSlot) is { } actor && actor.ModClip == clip)
         {
             actor.ModClip = null;
         }
 
-        feed.AppliedClip = null;
+        applied = null;
     }
 
     private static bool TryResolve(

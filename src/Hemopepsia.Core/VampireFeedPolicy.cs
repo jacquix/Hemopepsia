@@ -5,6 +5,15 @@ namespace Hemopepsia.Core;
 /// <summary>The product rules that decide whether a target can be fed from.</summary>
 public static class VampireFeedPolicy
 {
+    /// <summary>The HUD Hunger threshold (220 = internal 2.2) for starting automatic feeding.</summary>
+    public const float AutomaticFeedBelowHunger = 2.2f;
+
+    /// <summary>How far from the inactive vampire automatic feeding looks for a legal target.</summary>
+    public const float AutomaticFeedSearchRadius = 100f;
+
+    public static bool ShouldSeekAutomaticFeed(float hunger) =>
+        float.IsFinite(hunger) && hunger < AutomaticFeedBelowHunger;
+
     public static bool IsEligibleTarget(
         bool organic,
         bool isDead,

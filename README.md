@@ -1,7 +1,7 @@
 # Hemopepsia
 
 Hemopepsia is an independent **Meitou code mod** for Kenshi, targeting Meitou
-**0.58.0** and code-mod API 11. The implementation described in `DESIGN.md` is
+**0.60.0** and code-mod API 11. The implementation described in `DESIGN.md` is
 in place in code; build, unit tests and a headless load check are green.
 Initial in-game feeding and Assault testing passed; continued in-game
 verification and bugfixing are in progress. The daytime vampire sun-exposure
@@ -11,8 +11,8 @@ kneeling `medic` placeholder animation on the actor.
 
 ## Requirements
 
-- Kenshi with MeitouClient **0.58.x**
-- The shared per-user .NET 11 SDK and Meitou v0.58.0 tools described in
+- Kenshi with MeitouClient **0.60.x**
+- The shared per-user .NET 11 SDK and Meitou v0.60.0 tools described in
   `SETUP.md`
 
 Meitou docs are cached per version in the shared Meitou folder; refresh them
@@ -36,7 +36,7 @@ With Meitou closed, from the repository root in Git Bash:
 Optional headless check from PowerShell:
 
 ```powershell
-.\scripts\verify-release.ps1 -Version 0.58.0 -Saves [savegame] -Label postdeploy -Installed
+.\scripts\verify-release.ps1 -Version 0.60.0 -Saves [savegame] -Label postdeploy -Installed
 ```
 
 The build copies the adapter and Core DLLs into `mod/Hemopepsia/`; deployment
@@ -46,7 +46,7 @@ there.
 
 ## Installable archive
 
-[`release/Hemopepsia-0.1.4.zip`](release/Hemopepsia-0.1.4.zip) is a ready-to-install
+[`release/Hemopepsia-0.2.0.zip`](release/Hemopepsia-0.2.0.zip) is a ready-to-install
 package. Extract it into `[Kenshi installation folder]\mods` (or the Meitou
 mods root chosen for the install), then enable **Hemopepsia** in the launcher.
 The archive contains one top-level `Hemopepsia/` folder with:
@@ -86,7 +86,22 @@ pwsh ./scripts/package-release.ps1
   reporting, lethal-drain kill credit, hidden one-shot Feed orders with a
   named HUD goal, a Fatal vampire bite message for validated lethal feeds
   (while keeping the native BloodLoss cause for game logic), and user-owned
-  permanent Feed jobs added only by Shift+Feed.
+  permanent Feed jobs added only by Shift+Feed. Inactive player-faction
+  vampires with Hunger below 220 automatically feed on the nearest
+  consequence-free legal-loot target within 100 units, stopping at full
+  Hunger or depletion; they do not trigger on Hold or selection and add no
+  job row. A dead non-vampire NPC placed inside a bed can be turned by a
+  living player vampire within 20 units (including dead same-faction
+  player-owned NPCs): the vampire walks to the target, plays the same Feed
+  animation used by feeding while Hunger drains gradually over 20 normal-speed
+  seconds (the full 50 HUD points), and interruption keeps the partial loss
+  without turning. On completion the same character changes to
+  its vampire clone race, is revived, joins the caster's squad and receives
+  the normal vampire systems, after the strict race, Strength/Vampirism,
+  Hunger and furniture gates pass.
+- `src/Hemopepsia.Meitou/VampireTurningSystem.cs` — serial in-place Turn
+  transaction on the original dead NPC, its saved squad/unique revival
+  cleanup, and the per-character validations.
 - `src/Hemopepsia.Meitou/VampireFeedKillCreditPatch.cs` — death-report prefix
   that attributes a feeding kill to its player feeder before the game's native
   death observers run and tags the short-lived Fatal vampire bite presentation.
@@ -97,9 +112,9 @@ pwsh ./scripts/package-release.ps1
 - `src/Hemopepsia.Meitou/VampireWitnessRemarks.cs` — ambient disgusted
   speech-bubble remarks from a visible nearby NPC when non-criminal feeding
   starts, using the editable phrase list.
-- `src/Hemopepsia.Meitou/VampireUiExtension.cs` — right-click Feed row and the
-  cached snapshot/menu data used by its eligibility check, including its
-  native-context-menu success-chance column.
+- `src/Hemopepsia.Meitou/VampireUiExtension.cs` — right-click Feed and Turn
+  rows plus the cached snapshot/menu data used by their eligibility checks,
+  including Feed's native-context-menu success-chance column.
 - `src/Hemopepsia.Meitou/SunExposureSystem.cs` — the `Sun Exposure` status
   effect and daytime direct-sky tick damage for player-owned Hemopepsia
   vampires, with cloud, rain and Deadlands protection.
@@ -115,9 +130,11 @@ pwsh ./scripts/package-release.ps1
   freshly calculated per-profile bonus values in both stats windows; also the
   x10 native healing-rate bonus while Hunger is full.
 - `src/Hemopepsia.Meitou/HemopepsiaCommands.cs` — local verification commands
-  `hemo-debug-race`, `hemo-debug-feed` and `hemo-debug-status`.
+  `hemo-debug-race`, `hemo-debug-feed`, `hemo-debug-status`,
+  `hemo-debug-hunger`, `hemo-debug-vampirism`, `hemo-debug-turn` and
+  `hemo-debug-turn-info`; `hemo-debug-putinbed` is a local verification aid.
 - `mod/Hemopepsia/meitou.json` — manifest (id `hemopepsia`, entry
-  `Hemopepsia.Meitou.HemopepsiaMod`, API 11, game range `>=0.58.0 <0.59.0`).
+  `Hemopepsia.Meitou.HemopepsiaMod`, API 11, game range `>=0.60.0 <0.61.0`).
 - `mod/Hemopepsia/witness_phrases.txt` — user-editable lines spoken by those
   witnesses.
 - `tests/Hemopepsia.Tests/` — identity, manifest, race-identity, target-policy,

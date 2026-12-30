@@ -88,6 +88,17 @@ public sealed class VampireFeedPolicyTests
             VampireFeedPolicy.FatalVampireBiteDeathMessage("Opportunix"));
     }
 
+    [Theory]
+    [InlineData(2.199f, true)]
+    [InlineData(2.2f, false)]
+    [InlineData(2.201f, false)]
+    [InlineData(3f, false)]
+    [InlineData(float.NaN, false)]
+    public void AutomaticFeedingStartsOnlyBelowTheHud220Threshold(float hunger, bool expected)
+    {
+        Assert.Equal(expected, VampireFeedPolicy.ShouldSeekAutomaticFeed(hunger));
+    }
+
     private static bool Eligible(
         bool isDead,
         bool organic = true,

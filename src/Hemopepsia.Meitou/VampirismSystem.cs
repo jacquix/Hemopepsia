@@ -91,6 +91,31 @@ internal sealed class VampirismSystem : ITickSystem, IWorldReady, IModSaveData, 
     /// Rebuilds the selected profile's affected-stat lines from its current
     /// skill level and Hunger value. Called by both stats-window profile paths.
     /// </summary>
+    public static int SkillIndex
+    {
+        get
+        {
+            IReadOnlyList<ModSkill> all = ModSkills.All;
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (string.Equals(all[i].Id, SkillId, StringComparison.Ordinal))
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+    }
+
+    public static float SkillLevelOf(CharacterCold actor)
+    {
+        if (_skill is not { } skill || actor.Stats is not { } stats)
+        {
+            return 0f;
+        }
+        return skill.Level(stats);
+    }
+
     public static void RefreshProfileAffects(CharacterSnapshot? lead)
     {
         if (_skill is null)

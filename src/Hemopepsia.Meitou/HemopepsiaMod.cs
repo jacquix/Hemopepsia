@@ -27,6 +27,7 @@ public sealed class HemopepsiaMod : IMod, IModDataPhase
         VampireWitnessRemarks.Initialize(context);
         context.AddLookExtras(VampireEyeTintLook.Extras);
         context.AddJobType(VampireFeedSystem.Row, "Feed");
+        context.AddJobType(VampireTurningSystem.TurnRow, "Turn");
         context.AddSystem(
             ModIdentity.Id,
             _ => new VampireFeedSystem(context.Data, context.RngPurpose),
@@ -39,6 +40,11 @@ public sealed class HemopepsiaMod : IMod, IModDataPhase
             ModIdentity.Id + ".sun-exposure",
             _ => new SunExposureSystem(),
             SystemAnchor.End);
+        context.AddSystem(
+            ModIdentity.Id + ".turning",
+            _ => new VampireTurningSystem(context.Data),
+            SystemAnchor.End);
+        VampireTurningSystem.Prepare(context.Data);
         context.AddUi(new VampireUiExtension());
         context.AddFrame(
             frame =>
@@ -64,5 +70,30 @@ public sealed class HemopepsiaMod : IMod, IModDataPhase
             "hemo-debug-status",
             "Show feeding and explicit-vampire-creation state for in-game verification.",
             HemopepsiaCommands.Status);
+        context.AddConsoleCommand(
+            "hemo-debug-hunger",
+            "hemo-debug-hunger <0..3>",
+            "Set the first selected character's Hunger for local verification.",
+            HemopepsiaCommands.SetHunger);
+        context.AddConsoleCommand(
+            "hemo-debug-turn",
+            "hemo-debug-turn <c:slot.generation>",
+            "Ask the selected vampire to turn one dead NPC.",
+            HemopepsiaCommands.Turn);
+        context.AddConsoleCommand(
+            "hemo-debug-vampirism",
+            "hemo-debug-vampirism <0..100>",
+            "Set the first selected character's Vampirism level for local verification.",
+            HemopepsiaCommands.SetVampirism);
+        context.AddConsoleCommand(
+            "hemo-debug-turn-info",
+            "hemo-debug-turn-info <c:slot.generation>",
+            "Describe the snapshot Turn-row gates for the current selection and a target.",
+            HemopepsiaCommands.TurnInfo);
+        context.AddConsoleCommand(
+            "hemo-debug-putinbed",
+            "hemo-debug-putinbed <c:slot.generation>",
+            "Put one character into its nearest bed for local Turn verification.",
+            HemopepsiaCommands.PutInBed);
     }
 }

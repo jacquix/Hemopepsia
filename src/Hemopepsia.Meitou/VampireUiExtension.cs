@@ -1,6 +1,7 @@
 using System.Reflection;
 using Hemopepsia.Core;
 using HarmonyLib;
+using Meitou.Data.Gameplay.Bodies;
 using Meitou.Game.Ui;
 using Meitou.Simulation;
 
@@ -11,6 +12,7 @@ internal static class HemopepsiaRuntime
     public static VampireFeedSystem? Feed;
     public static SunExposureSystem? Sun;
     public static VampirismSystem? Vampirism;
+    public static VampireTurningSystem? Turn;
 }
 
 internal static class VampireUiCache
@@ -66,20 +68,40 @@ internal sealed class VampireUiExtension : IUiExtension
 
         CharacterSnapshot target = context.Target;
         if (target is null
-            || target.Id.Equals(actor.Id)
-            || !CanFeed(actor, target, out bool needsKidnapRoll))
+            || target.Id.Equals(actor.Id))
         {
             return [];
         }
 
         CharacterId actorId = actor.Id;
         CharacterId targetId = target.Id;
-        string caption = VampireFeedPolicy.CaptionWithChance(needsKidnapRoll, target.KidnapChance);
-        return
-        [
-            new UiMenuVerb(caption, () => context.Enqueue(
-                new StartFeedCommand(actorId, targetId, needsKidnapRoll, context.Shift) { Tick = context.Tick })),
-        ];
+        var verbs = new List<UiMenuVerb>();
+        if (CanFeed(actor, target, out bool needsKidnapRoll))
+        {
+            string caption = VampireFeedPolicy.CaptionWithChance(needsKidnapRoll, target.KidnapChance);
+            verbs.Add(new UiMenuVerb(caption, () => context.Enqueue(
+                new StartFeedCommand(actorId, targetId, needsKidnapRoll, context.Shift) { Tick = context.Tick })));
+        }
+        TurnEvaluation turn = EvaluateTurn(actor, target);
+        if (turn.Offered)
+        {
+            var turnVerb = new UiMenuVerb("Turn", () => context.Enqueue(turn.Available
+                ? new TurnCommand(actorId, targetId) { Tick = context.Tick }
+                : new TurnFailureNoticeCommand(actorId, targetId, TurnFailureMessage(turn))
+                {
+                    Tick = context.Tick,
+                }))
+            {
+                // The row must stay clickable so the native message system can
+                // explain why it is unavailable. A custom colour gives the same
+                // greyed-out appearance without the engine swallowing the click.
+                Colour = turn.Available
+                    ? null
+                    : new System.Numerics.Vector4(0.60f, 0.60f, 0.60f, 1f),
+            };
+            verbs.Add(turnVerb);
+        }
+        return verbs;
     }
 
     private static bool TryFindActor(UiMenuContext context, out CharacterSnapshot? actor)
@@ -168,6 +190,144 @@ internal sealed class VampireUiExtension : IUiExtension
             && VampireUiCache.CanKidnap(actor, target);
         needsKidnapRoll = VampireFeedPolicy.NeedsKidnapRoll(dead, animal, kidnapOffered);
         return true;
+    }
+
+    [Flags]
+    private enum TurnBlock
+    {
+        None = 0,
+        Hunger = 1,
+        Skill = 2,
+        CasterTooFar = 4,
+        NotInBed = 8,
+    }
+
+    private readonly record struct TurnEvaluation(
+        bool Offered,
+        TurnBlock Blocks,
+        float Hunger,
+        float Skill,
+        float Strength,
+        float TargetDistance,
+        bool InBed)
+    {
+        public bool Available => Offered && Blocks == TurnBlock.None;
+    }
+
+    private static TurnEvaluation EvaluateTurn(
+        CharacterSnapshot actor,
+        CharacterSnapshot target)
+    {
+        if (!actor.IsPlayer
+            || actor.Down
+            || actor.Body is { Dead: true } or { Unconscious: true }
+            || !IsVampire(actor)
+            || target.Animal
+            || target.Body is not { Dead: true }
+            || !target.CarriedBy.IsNone
+            || target.Prison.HasValue
+            || (target.IsPlayer && target.Faction != actor.Faction)
+            || target.Appearance?.Race is not { } race
+            || VampireRaceCatalog.IsVampire(race)
+            || !VampireTurningSystem.CanTurnRaceId(race.StringId))
+        {
+            return new TurnEvaluation(
+                false,
+                TurnBlock.None,
+                -1f,
+                -1f,
+                -1f,
+                float.PositiveInfinity,
+                false);
+        }
+
+        float hunger = actor.Body?.Hunger ?? -1f;
+        int skillIndex = VampirismSystem.SkillIndex;
+        float skill = actor.ModSkills is { } actorSkills
+            && skillIndex >= 0
+            && skillIndex < actorSkills.Count
+                ? actorSkills[skillIndex]
+                : -1f;
+        float strength = target.AllSkills is { } targetSkills
+            && (int)StatsEnumerated.Strength < targetSkills.Count
+                ? targetSkills[(int)StatsEnumerated.Strength]
+                : -1f;
+        float targetDistance = DistanceXz(actor.Position, target.Position);
+        bool inBed = target.BedPosition.HasValue;
+        TurnBlock blocks = TurnBlock.None;
+        if (hunger >= 0f && !VampireTurningRules.CanPayHunger(hunger))
+        {
+            blocks |= TurnBlock.Hunger;
+        }
+        if (skill >= 0f && strength >= 0f && !VampireTurningRules.CanOverpower(skill, strength))
+        {
+            blocks |= TurnBlock.Skill;
+        }
+        if (targetDistance > VampireTurningSystem.TurnReach)
+        {
+            blocks |= TurnBlock.CasterTooFar;
+        }
+        if (!inBed)
+        {
+            blocks |= TurnBlock.NotInBed;
+        }
+        return new TurnEvaluation(
+            true,
+            blocks,
+            hunger,
+            skill,
+            strength,
+            targetDistance,
+            inBed);
+    }
+
+    private static string TurnFailureMessage(TurnEvaluation turn)
+    {
+        var reasons = new List<string>(4);
+        if ((turn.Blocks & TurnBlock.Hunger) != 0)
+        {
+            reasons.Add("The vampire needs at least 50 Hunger.");
+        }
+        if ((turn.Blocks & TurnBlock.Skill) != 0)
+        {
+            reasons.Add(FormattableString.Invariant(
+                $"Vampirism {turn.Skill:F0} must exceed the target's Strength {turn.Strength:F0}."));
+        }
+        if ((turn.Blocks & TurnBlock.CasterTooFar) != 0)
+        {
+            reasons.Add(FormattableString.Invariant(
+                $"Move the selected vampire within {VampireTurningSystem.TurnReach:F0} units of the target."));
+        }
+        if ((turn.Blocks & TurnBlock.NotInBed) != 0)
+        {
+            reasons.Add("Place the dead character inside a bed.");
+        }
+        return reasons.Count == 0
+            ? "Turn is not available."
+            : "Turn failed: " + string.Join(" ", reasons);
+    }
+
+    internal static string DescribeTurn(
+        CharacterSnapshot actor,
+        CharacterSnapshot target,
+        WorldSnapshot? snapshot)
+    {
+        TurnEvaluation turn = EvaluateTurn(actor, target);
+        return FormattableString.Invariant(
+            $"turn-info: offered={turn.Offered};available={turn.Available};blocks={turn.Blocks};hunger={turn.Hunger:F3};vampSkill={turn.Skill:F1};strength={turn.Strength:F1};targetDistance={turn.TargetDistance:F1};inBed={turn.InBed};turnReach={VampireTurningSystem.TurnReach:F0};ritualSeconds={VampireTurningRules.RitualSeconds:F0}");
+    }
+
+    internal static string? TurnFailureNotice(CharacterSnapshot actor, CharacterSnapshot target)
+    {
+        TurnEvaluation turn = EvaluateTurn(actor, target);
+        return turn.Offered && !turn.Available ? TurnFailureMessage(turn) : null;
+    }
+
+    private static float DistanceXz(System.Numerics.Vector3 a, System.Numerics.Vector3 b)
+    {
+        float dx = a.X - b.X;
+        float dz = a.Z - b.Z;
+        return MathF.Sqrt((dx * dx) + (dz * dz));
     }
 
     internal static bool IsVampire(CharacterSnapshot character)
