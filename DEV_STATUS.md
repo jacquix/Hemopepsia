@@ -9,8 +9,8 @@
   `jacquix/Hemopepsia`.
 - Code mod pinned to Meitou **0.60.0** (`Meitou.References` 0.60.0,
   `gameVersion >=0.60.0 <0.61.0`, `apiVersion` 11).
-- Current mod release version: **0.2.0** (D45; see
-  `release/Hemopepsia-0.2.0.zip`).
+- Current mod release version: **0.3.0** (D47; see
+  `release/Hemopepsia-0.3.0.zip`).
 - The shared per-user SDK is `[Meitou shared folder]\dotnet\dotnet.exe`;
   the shared Meitou v0.60.0 docs snapshot (119 files) is at
   `[Meitou shared folder]\docs\v0.60.0\`.
@@ -523,7 +523,7 @@ staged. No history rewrite or secret removal was necessary. Added the
 
 Added a directly downloadable, install-ready build to the repository:
 
-- `release/Hemopepsia-0.2.0.zip` contains one top-level `Hemopepsia/` folder
+- `release/Hemopepsia-0.3.0.zip` contains one top-level `Hemopepsia/` folder
   with the manifest, `.mod` stub, Release `Hemopepsia.Meitou.dll` and
   `Hemopepsia.Core.dll`, and `witness_phrases.txt` (five entries).
 - Archive entries use portable forward-slash names. Extracting into a Meitou
@@ -531,9 +531,9 @@ Added a directly downloadable, install-ready build to the repository:
   ready `Hemopepsia/` folder.
 - `scripts/package-release.ps1` builds the solution in Release, checks all
   five required files, and regenerates the version-named archive from the
-  manifest version. After the D45 0.2.0 build the archive is 61,325 bytes;
+  manifest version. After the D47 0.3.0 build the archive is 64,849 bytes;
   its SHA-256 is
-  `afdb521fe08d8b882c8b2eef684734b0a65479cd9971a8f9360496fa92920f7f`.
+  `55d88fa18513e16e45ad1392da07c4fb8e5b5f87935d765abdad18b243219fe0`.
 - Verification extracted the archive into a clean temporary folder and ran
   `meitou-tools mod-check` against that extracted `Hemopepsia` folder for 120
   ticks: PASS. This checks the actual archive payload rather than only the
@@ -1431,10 +1431,125 @@ no-version-bump rule for Meitou adoptions).
   from D38 through D44 (automatic feeding, per-region sun weather, Turning
   and Turn messages), as explicitly requested for commit and push.
 
+## D46 — 0.2.1: Additional items from the playtest wishlist
+
+Implemented the seven notes under **Additional items** in `Hemo Wishlist.txt`
+after the 0.2.0/Meitou 0.60.0 adoption.
+
+- **10-unit active range:** `VampireFeedSystem.FeedReach` and
+  `VampireTurningSystem.TurnReach` changed from 20 to **10 units**. Turn's
+  approach/contact radius stays 4, and the automated feeding search radius
+  remains 100.
+- **Healing factor 20:** `VampireFeedingRules.FullHungerHealMultiplier` is now
+  **20** (was 10). The existing full-Hunger modifier remains conditional on
+  Hunger at the cap and is removed below it.
+- **Blood-bag prisoners:**
+  - `VampireFeedPolicy.IsEligibleTarget` gained `inPlayerOwnedCage`; an owned
+    cage prisoner is eligible even when awake/conscious and friendly/player.
+  - `VampireFeedSystem.IsPlayerOwnedCagePrisoner` checks
+    `target.IsImprisoned` + `InWhat` fixture and `world.Players.IsPlayed(cage.Owner)`.
+    Both manual `IsEligibleTarget` and automatic `IsAutomaticTargetAllowed`
+    accept these targets; `TryBeginFeeding` skips the Kidnap roll for an
+    owned-cage prisoner, so it is always a success (chance100, roll0 even from
+    the debug Feed command). UI eligibility uses `PrisonView.CageOwner` in
+    `WorldSnapshot.Players` and does not require a successful Kidnap check.
+  - Added `VampireBloodBagPhrases` and editable
+    `mod/Hemopepsia/blood_bag_phrases.txt` with the five requested defaults.
+    The file is parsed/trimmed like the witness list, reread during play, and
+    packaged in the archive. Once per active feed, an awake conscious prisoner
+    in a player-owned cage gets a random native speech-bubble line (on the
+    first feeding tick at/after the start; retried if the speaker is busy).
+  - Live 0.60.0 checks (using the new local-only `hemo-debug-putincage` helper
+    after placing a Prisoner Cage at the safe base): a conscious caged
+    `Holy Citizen` was fed with `active=1, started=1, chance=100, roll=0`,
+    `prisonerRemarks=1`, target blood falling from full to ~0.85; an
+    unselected player vampire also auto-selected it
+    (`autoQueued=1, autoStarted=1, prisonerRemarks=1`). The phrase counter is
+    exposed by `hemo-debug-status`.
+- **Turned unique death ledger:** the world-state validator reads
+  `UniqueCharacters` state (1 alive / 0 dead / 2 imprisoned). Turn's commit no
+  longer calls `Uniques.Revive`; for a bound unique it forces `UniqueState.Dead`
+  if necessary, calls `Uniques.Left(targetId)` to unbind the now player-owned
+  living body (so `RefreshUniques` cannot call `Freed` on the dead entry), and
+  sets `CharacterCold.FormerUnique = true` (saved by the game's
+  `FormerUniqueSave`). The ledger entry stays claimed and Dead for world-state
+  validation. Live 0.60.0 check on a turned Bugmaster:
+  `unique=51333-rebirth.mod; uniqueState=Dead; uniqueBound=False` while the
+  same `c:392.0` was `alive; player=true; faction=Hell's Bells`.
+- **Turn Blood cost:** `VampireTurningRules.BloodCost = 20` (absolute
+  `MedicalState.Blood`/HUD Blood points; not the normalized 0..1
+  `BodyStatus.Blood` ratio). Turn start requires at least 20 Blood in addition
+  to 50 HUD Hunger; both drain gradually over the same 20-second ritual
+  (`BloodDrainPerSecond = 1`, 600 normal ticks at 1/30 s). Blood exhaustion
+  interrupts without a Turn, and partial Blood/Hunger losses remain. The grey
+  Turn message now reports both resource shortages. Live 0.60.0 check: HUD
+  Blood 150→131.586 and Hunger 2.000→1.497 over a completed ritual (the
+  configured 20 Blood cost plus ongoing natural recovery explains the net
+  blood reading); target became alive/player/Hell's Bells.
+- **Vampirism sheet formatting:** `VampirismRules.CurrentBonusLine` now formats
+  percentages as whole integers (`Strength +4%`, `Melee attack +3%`) with no
+  fractional digits.
+- **Progression tuned to three bites:** after the user's correction to the
+  original factor-0.66 note, `VampirismRules.XpPerNewVictim` is **0.336** on
+  the normal cap-101 curve. At level 0 two gains stay below level 1 and the
+  third crosses it; the test documents both sides.
+
+**Verification:** clean Debug/Release builds against Meitou 0.60.0, **111/111
+tests** (new Blood/Hunger drain, blood-bag eligibility, default phrase file and
+healing/progression/format tests), and 0.60.0 `mod-check` PASS for120 ticks on
+the extracted and installed 0.2.1 builds. Archive contains six files
+(including `blood_bag_phrases.txt`), size 63,856 bytes; SHA-256
+`6c4c86142e58ddf4c5062283d62a1705862122eab8b8a5d5a4e169d81c6423cb`.
+
+## D47 — 0.3.0: Additional Items #2
+
+Implemented the four notes under **Additional Items #2** in `Hemo Wishlist.txt`
+and moved the mod version to **0.3.0**. This commit also carries the previously
+local-only 0.2.1/D46 work, which had not yet been committed.
+
+- **Total Gas immunity:** `VampireRaceCatalog.AddGasImmunity` adds
+  `weather immunity<N> = WeatherAffecting.Gas` to every cloned vampire race
+  record after copying its original race data. `RaceData.From` reads that
+  numbered int list into `RaceData.WeatherImmunity`, and the weather victim
+  path skips gas for an immune race (it still takes other weather kinds).
+  `hemo-debug-race` now reports `gasImmune`; live 0.60.0 output:
+  `vampireClones=6;gasImmune=6`. Meitou 0.60/kenshi has no separate
+  oxygen/breath meter or drowning damage system (verified against the v0.60
+  docs and runtime types), so the gas immunity is the complete air/gas
+  survival protection available to the mod.
+- **HUD State text for Sun Exposure and Vampirism:** added
+  `VampireStatusTextPatch`, a Harmony postfix on
+  `Meitou.Game.Ui.HudPanels.StateLines`. It appends live percentages to the
+  existing State value and rewrites the matching tooltip heading:
+  `Sun Exposure N%` uses the effective sunburn strength
+  `(1 - protection) * 100` (cached per character) and removes the running
+  countdown; `Vampirism 100%/50%/0%` is computed from the current Hunger tier.
+  The Vampirism status-effect description was cleared so it no longer appears
+  in the State tooltip. A live 0.60.0 headless screenshot at the safe base
+  with a newly spawned vampire showed the HUD line
+  `State: Sun Exposure 96% +1` (protection 0.04) instead of a timer.
+- **Absolute blood-to-Hunger conversion:** feeding still drains target blood at
+  the same rate, but the vampire now gains one **HUD** Hunger point for every
+  absolute blood point actually consumed (`VampireFeedingRules.HungerPerBloodPoint
+  = 0.01` internal Hunger per blood point). `AddHungerForBlood` replaces the
+  old normalized `HungerGainPerTick` path and still caps at 3.0 internal/300
+  HUD. A target with a larger blood pool therefore drains more absolute blood
+  per tick and fills more Hunger; this is covered by a Core unit test comparing
+  capacities 50 and 250.
+
+**Verification:** clean Debug/Release builds on Meitou 0.60.0, **112/112
+tests**, `hemo-debug-race` reports all 6 vampire clones gas-immune, the HUD
+screenshot shows the new percentage State text, and 0.60.0 `mod-check` PASS for
+120 ticks on both the extracted archive and the installed 0.3.0 build. Archive
+contains six files, size 64,849 bytes; SHA-256
+`55d88fa18513e16e45ad1392da07c4fb8e5b5f87935d765abdad18b243219fe0`.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-31 | **D47 — 0.3.0 Additional Items #2.** Added Gas weather immunity to all six cloned vampire races (no separate air meter exists); patched HUD State text to show effective Sun Exposure percentage without timer and hunger-tiered Vampirism 100/50/0% without description; changed Feeding to absolute 1 target-blood point = 1 HUD Hunger point (larger pools restore more). 112/112 tests, HUD screenshot/race diagnostic verified, 0.60.0 archive/installed mod-check PASS. Commit also includes local 0.2.1/D46 changes. |
+| 2026-12-31 | **D46 — 0.2.1 Additional items.** Feed/Turn range 20→10; full-Hunger heal multiplier 10→20; owned-cage prisoners become always-successful manual/auto blood bags with editable `blood_bag_phrases.txt` and awake-prisoner remarks; turned uniques keep a Dead/unbound unique ledger entry; Turn additionally drains 20 Blood alongside 50 Hunger over the same 20 seconds (start requires ≥20 Blood); Vampirism sheet percentages round to whole integers; XP curve retuned for three bites level 0→1. 111/111 tests, 0.60.0 archive/installed mod-check PASS. |
 | 2026-12-30 | **D45 — 0.2.0 adopt Meitou 0.60.0.** Updated `Meitou.References` to 0.60.0, manifest `gameVersion >=0.60.0 <0.61.0` (API 11 unchanged), synced v0.60.0 docs, updated current pin docs and manifest test. User-requested mod bump to 0.2.0. 101/101 tests; Debug/Release; 0.60.0 mod-check on extracted archive and installed build PASS. |
 | 2026-12-30 | **D44 — 0.1.11 Turn failure explanations via game messages.** Button label is always "Turn"; unavailable rows keep grey appearance via custom `Colour` and remain clickable (`Unavailable=false`). Click queues `TurnFailureNoticeCommand` with combined snapshot reasons; Inputs calls `world.Post`, starting no ritual. Available clicks still enqueue TurnCommand with no message. Live probe: outside-bed target → native "Turn failed: Place the dead character inside a bed." message logged, target remains dead, turned/rejected 0. 101/101 tests, 0.1.11 archive/installed PASS. |
 | 2026-12-30 | **D43 — 0.1.10 Turn ritual refinements.** FeedReach/TurnReach = 20; Turn now requires the dead target inside any game-permitted bed (removed bed ownership/record scans). Valid Turn queues a hidden task: caster walks to target, shares Feed's `ShowFeedingClip`/`ClearFeedingClip` hard link, drains the existing 0.5 Hunger over 20 normal-speed seconds, then applies the same in-place race/revive/squad commit. Interruption before completion leaves target dead and keeps partial Hunger loss. Removed obsolete bed-distance and immediate-cost code; added 600-tick drain test (101/101). Live quicksave probe: started tick249, completed tick849, target alive/player/Nossie Crew; interrupted probe left target dead and Hunger 2.862. Archive 0.1.10, mod-check PASS. |

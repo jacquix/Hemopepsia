@@ -2,6 +2,7 @@ using Hemopepsia.Core;
 using Meitou.Data;
 using Meitou.Data.Fcs;
 using Meitou.Data.Gameplay.Bodies;
+using Meitou.Data.World;
 using Meitou.Modding;
 
 namespace Hemopepsia.Meitou;
@@ -58,6 +59,7 @@ internal static class VampireRaceCatalog
                 FcsRecordType.Race,
                 VampireRaceIdentity.CloneName(original.BaseName));
             CopyRecord(original.ToFcsRecord(), clone);
+            AddGasImmunity(clone);
             created++;
         }
 
@@ -122,6 +124,19 @@ internal static class VampireRaceCatalog
         }
 
         return ids;
+    }
+
+    public static int GasImmuneCloneCount(GameDatabase data)
+    {
+        int count = 0;
+        foreach (GameRecord race in data.OfType(FcsRecordType.Race))
+        {
+            if (IsVampire(race) && HasGasImmunity(race.ToFcsRecord()))
+            {
+                count++;
+            }
+        }
+        return count;
     }
 
     public static bool IsVampire(GameRecord? race) =>
@@ -190,5 +205,33 @@ internal static class VampireRaceCatalog
             copy.States.AddRange(instance.States);
             destination.Instances.Add(copy);
         }
+    }
+
+    private static void AddGasImmunity(FcsRecord race)
+    {
+        int index = 0;
+        while (race.Ints.TryGetValue($"weather immunity{index}", out int kind))
+        {
+            if (kind == (int)WeatherAffecting.Gas)
+            {
+                return;
+            }
+            index++;
+        }
+        race.Ints[$"weather immunity{index}"] = (int)WeatherAffecting.Gas;
+    }
+
+    private static bool HasGasImmunity(FcsRecord race)
+    {
+        int index = 0;
+        while (race.Ints.TryGetValue($"weather immunity{index}", out int kind))
+        {
+            if (kind == (int)WeatherAffecting.Gas)
+            {
+                return true;
+            }
+            index++;
+        }
+        return false;
     }
 }

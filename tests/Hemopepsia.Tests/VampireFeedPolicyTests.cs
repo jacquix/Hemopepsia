@@ -45,6 +45,26 @@ public sealed class VampireFeedPolicyTests
     }
 
     [Theory]
+    [InlineData(false, false, false, true)]
+    [InlineData(true, false, true, true)]
+    [InlineData(false, true, true, true)]
+    [InlineData(true, true, false, true)]
+    public void OwnedCagePrisonersAreValidBloodBags(
+        bool dead,
+        bool unconscious,
+        bool friendlyOrPlayer,
+        bool expected)
+    {
+        Assert.Equal(
+            expected,
+            Eligible(
+                isDead: dead,
+                unconscious: unconscious,
+                friendlyOrPlayer: friendlyOrPlayer,
+                inPlayerOwnedCage: true));
+    }
+
+    [Theory]
     [InlineData(true, 37.6f, "Feed\t38")]
     [InlineData(true, 0f, "Feed\t0")]
     [InlineData(true, 100f, "Feed\t100")]
@@ -106,7 +126,8 @@ public sealed class VampireFeedPolicyTests
         bool unconscious = false,
         bool bloodRemaining = true,
         bool canPickUp = false,
-        bool friendlyOrPlayer = false)
+        bool friendlyOrPlayer = false,
+        bool inPlayerOwnedCage = false)
     {
         return VampireFeedPolicy.IsEligibleTarget(
             organic,
@@ -115,6 +136,7 @@ public sealed class VampireFeedPolicyTests
             unconscious,
             bloodRemaining,
             canPickUp,
-            friendlyOrPlayer);
+            friendlyOrPlayer,
+            inPlayerOwnedCage);
     }
 }

@@ -29,7 +29,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
 {
     public const int RowNumber = 1000;
     public static readonly TaskType Row = (TaskType)RowNumber;
-    internal const float FeedReach = 20.0f;
+    internal const float FeedReach = 10.0f;
     private const long CrimeRefreshTicks = 15;
     private const long RetryApproachTicks = 15;
     internal const string FeedingClipName = "medic";
@@ -59,6 +59,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         public bool NeedsKidnapRoll { get; set; }
         public bool OneShot { get; set; }
         public bool Automatic { get; set; }
+        public bool PrisonerRemarked { get; set; }
         public ModClip? AppliedClip { get; set; }
         public string StopReason { get; set; } = "";
     }
@@ -120,6 +121,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     private float _lastChance;
     private float _lastRoll = -1f;
     private float _lastBlood;
+    private int _prisonerRemarks;
 
     public VampireFeedSystem(GameDatabase data, RngPurpose purpose)
     {
@@ -432,7 +434,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         string counts = FormattableString.Invariant(
             $"active={_active.Count};first=[{firstText}];started={_started};completed={_completed};failedRolls={_failedRolls};credited={_attributedDeaths};intents={_jobIntents.Count};oneShots={_oneShots.Count};jobChecks={_jobChecks};jobStarts={_jobStarts};autoActive={_active.Values.Count(feed => feed.Automatic)};autoOneShots={_oneShots.Values.Count(shot => shot.Automatic)};autoQueued={_autoQueued};autoStarted={_autoStarted};autoFullStops={_autoFullStops};autoRetry={_autoRetryAt.Count}");
         return counts + FormattableString.Invariant(
-            $";chance={_lastChance:F1};roll={_lastRoll:F1};blood={_lastBlood:F4};last=[{_lastEvent}];autoLast=[{_lastAutoEvent}]");
+            $";prisonerRemarks={_prisonerRemarks};chance={_lastChance:F1};roll={_lastRoll:F1};blood={_lastBlood:F4};last=[{_lastEvent}];autoLast=[{_lastAutoEvent}]");
     }
 
     public void Write(Stream stream)
@@ -964,7 +966,9 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
 
         bool dead = targetMedical.Dead;
         bool animal = target.Animal is not null;
-        if (VampireFeedPolicy.NeedsKidnapRoll(dead, animal, feed.NeedsKidnapRoll))
+        bool imprisonedInPlayerOwnedCage = IsPlayerOwnedCagePrisoner(world, target);
+        if (!imprisonedInPlayerOwnedCage
+            && VampireFeedPolicy.NeedsKidnapRoll(dead, animal, feed.NeedsKidnapRoll))
         {
             float chance = CarrySystem.KidnapChance(world, actorSlot, targetSlot);
             if (chance < 0f)
@@ -1093,12 +1097,27 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             return;
         }
 
+        if (!feed.PrisonerRemarked
+            && IsPlayerOwnedCagePrisoner(world, target)
+            && VampireBloodBagPhrases.TryReact(
+                world,
+                actorSlot,
+                targetSlot,
+                feed.Actor,
+                targetMedical,
+                _purpose))
+        {
+            feed.PrisonerRemarked = true;
+            _prisonerRemarks++;
+        }
+
         feed.AppliedClip = ShowFeedingClip(world, actor);
 
         double tickSeconds = world.TickSeconds;
-        targetMedical.Blood -= (float)VampireFeedingRules.BloodDrainPerTick(feed.Capacity, tickSeconds);
+        double bloodDrained = VampireFeedingRules.BloodDrainPerTick(feed.Capacity, tickSeconds);
+        targetMedical.Blood -= (float)bloodDrained;
         _lastBlood = targetMedical.Blood;
-        actorMedical.Hunger = VampireFeedingRules.AddHunger(actorMedical.Hunger, tickSeconds);
+        actorMedical.Hunger = VampireFeedingRules.AddHungerForBlood(actorMedical.Hunger, bloodDrained);
 
         if (feed.Automatic && VampireFeedingRules.IsFullHunger(actorMedical.Hunger))
         {
@@ -1150,6 +1169,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         bool canPickUp = (CharacterFacts.Down(target) || CarrySystem.Asleep(world.Characters, targetSlot))
             && target.CarriedBy.IsNone
             && !target.IsImprisoned;
+        bool imprisonedInPlayerOwnedCage = IsPlayerOwnedCagePrisoner(world, target);
 
         return VampireFeedPolicy.IsEligibleTarget(
             organic,
@@ -1158,7 +1178,18 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             unconscious,
             bloodRemaining,
             canPickUp,
-            friendlyOrPlayer);
+            friendlyOrPlayer,
+            imprisonedInPlayerOwnedCage);
+    }
+
+    private static bool IsPlayerOwnedCagePrisoner(World world, CharacterCold target)
+    {
+        if (!target.IsImprisoned || string.IsNullOrEmpty(target.InWhat))
+        {
+            return false;
+        }
+        return world.Fixtures.Find(target.InWhat) is { } cage
+            && world.Players.IsPlayed(cage.Owner);
     }
 
     private static float BloodCapacity(CharacterCold target, MedicalState medical)
@@ -1255,7 +1286,8 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     /// false, and never invokes the manual Feed Assault marking.
     /// </summary>
     private static bool IsAutomaticTargetAllowed(World world, CharacterCold actor, CharacterCold target) =>
-        !CrimeSystem.IsLootTheft(world, actor, target);
+        IsPlayerOwnedCagePrisoner(world, target)
+        || !CrimeSystem.IsLootTheft(world, actor, target);
 
     private static bool HasAnyFeedJob(CharacterCold actor)
     {

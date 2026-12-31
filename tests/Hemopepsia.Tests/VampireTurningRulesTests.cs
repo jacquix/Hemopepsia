@@ -42,4 +42,27 @@ public sealed class VampireTurningRulesTests
         Assert.Equal(20.0, VampireTurningRules.RitualSeconds, 4);
         Assert.Equal(0.025, VampireTurningRules.HungerDrainPerTick(1.0), 4);
     }
+
+    [Theory]
+    [InlineData(19.999f, false)]
+    [InlineData(20f, true)]
+    [InlineData(80f, true)]
+    [InlineData(float.NaN, false)]
+    public void TurningRequiresAtLeastTwentyBlood(float blood, bool expected)
+    {
+        Assert.Equal(expected, VampireTurningRules.CanPayBlood(blood));
+    }
+
+    [Fact]
+    public void BloodDrainOverTwentyNormalSecondsCostsTwentyPoints()
+    {
+        double drained = 0.0;
+        for (int tick = 0; tick < 600; tick++)
+        {
+            drained += VampireTurningRules.BloodDrainPerTick(1.0 / 30.0);
+        }
+
+        Assert.Equal(20.0, drained, 4);
+        Assert.Equal(1.0, VampireTurningRules.BloodDrainPerTick(1.0), 4);
+    }
 }

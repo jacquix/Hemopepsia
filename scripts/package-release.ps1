@@ -45,7 +45,8 @@ $files = @(
     "Hemopepsia.mod",
     "Hemopepsia.Meitou.dll",
     "Hemopepsia.Core.dll",
-    "witness_phrases.txt"
+    "witness_phrases.txt",
+    "blood_bag_phrases.txt"
 )
 foreach ($file in $files) {
     $path = Join-Path $modDir $file

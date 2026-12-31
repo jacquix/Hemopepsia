@@ -76,7 +76,7 @@ internal sealed class VampireUiExtension : IUiExtension
         CharacterId actorId = actor.Id;
         CharacterId targetId = target.Id;
         var verbs = new List<UiMenuVerb>();
-        if (CanFeed(actor, target, out bool needsKidnapRoll))
+        if (CanFeed(actor, target, VampireUiCache.Snapshot, out bool needsKidnapRoll))
         {
             string caption = VampireFeedPolicy.CaptionWithChance(needsKidnapRoll, target.KidnapChance);
             verbs.Add(new UiMenuVerb(caption, () => context.Enqueue(
@@ -130,14 +130,16 @@ internal sealed class VampireUiExtension : IUiExtension
     private static bool CanFeed(
         CharacterSnapshot actor,
         CharacterSnapshot target,
+        WorldSnapshot? snapshot,
         out bool needsKidnapRoll)
     {
         needsKidnapRoll = false;
+        bool imprisonedInPlayerOwnedCage = IsInPlayerOwnedCage(target, actor, snapshot);
         if (!actor.IsPlayer
             || actor.Down
             || actor.Body is { Dead: true } or { Unconscious: true }
             || !IsVampire(actor)
-            || target.IsPlayer)
+            || (target.IsPlayer && !imprisonedInPlayerOwnedCage))
         {
             return false;
         }
@@ -178,18 +180,42 @@ internal sealed class VampireUiExtension : IUiExtension
             unconscious: unconscious,
             bloodRemaining: true,
             canPickUp: canPickUp,
-            friendlyOrPlayer: friendlyOrPlayer))
+            friendlyOrPlayer: friendlyOrPlayer,
+            inPlayerOwnedCage: imprisonedInPlayerOwnedCage))
         {
             return false;
         }
 
         bool kidnapOffered = !dead
             && !animal
+            && !imprisonedInPlayerOwnedCage
             && canPickUp
             && !friendlyOrPlayer
             && VampireUiCache.CanKidnap(actor, target);
         needsKidnapRoll = VampireFeedPolicy.NeedsKidnapRoll(dead, animal, kidnapOffered);
         return true;
+    }
+
+    private static bool IsInPlayerOwnedCage(
+        CharacterSnapshot target,
+        CharacterSnapshot actor,
+        WorldSnapshot? snapshot)
+    {
+        if (target.Prison is not { } prison)
+        {
+            return false;
+        }
+        if (snapshot is not null)
+        {
+            foreach (var seat in snapshot.Players)
+            {
+                if (seat.Faction == prison.CageOwner)
+                {
+                    return true;
+                }
+            }
+        }
+        return prison.CageOwner == actor.Faction;
     }
 
     [Flags]
@@ -200,12 +226,14 @@ internal sealed class VampireUiExtension : IUiExtension
         Skill = 2,
         CasterTooFar = 4,
         NotInBed = 8,
+        Blood = 16,
     }
 
     private readonly record struct TurnEvaluation(
         bool Offered,
         TurnBlock Blocks,
         float Hunger,
+        float Blood,
         float Skill,
         float Strength,
         float TargetDistance,
@@ -237,11 +265,13 @@ internal sealed class VampireUiExtension : IUiExtension
                 -1f,
                 -1f,
                 -1f,
+                -1f,
                 float.PositiveInfinity,
                 false);
         }
 
         float hunger = actor.Body?.Hunger ?? -1f;
+        float blood = actor.Hud?.Blood ?? -1f;
         int skillIndex = VampirismSystem.SkillIndex;
         float skill = actor.ModSkills is { } actorSkills
             && skillIndex >= 0
@@ -259,6 +289,10 @@ internal sealed class VampireUiExtension : IUiExtension
         {
             blocks |= TurnBlock.Hunger;
         }
+        if (blood >= 0f && !VampireTurningRules.CanPayBlood(blood))
+        {
+            blocks |= TurnBlock.Blood;
+        }
         if (skill >= 0f && strength >= 0f && !VampireTurningRules.CanOverpower(skill, strength))
         {
             blocks |= TurnBlock.Skill;
@@ -275,6 +309,7 @@ internal sealed class VampireUiExtension : IUiExtension
             true,
             blocks,
             hunger,
+            blood,
             skill,
             strength,
             targetDistance,
@@ -287,6 +322,11 @@ internal sealed class VampireUiExtension : IUiExtension
         if ((turn.Blocks & TurnBlock.Hunger) != 0)
         {
             reasons.Add("The vampire needs at least 50 Hunger.");
+        }
+        if ((turn.Blocks & TurnBlock.Blood) != 0)
+        {
+            reasons.Add(FormattableString.Invariant(
+                $"The vampire needs at least {VampireTurningRules.BloodCost:F0} Blood."));
         }
         if ((turn.Blocks & TurnBlock.Skill) != 0)
         {
@@ -314,7 +354,7 @@ internal sealed class VampireUiExtension : IUiExtension
     {
         TurnEvaluation turn = EvaluateTurn(actor, target);
         return FormattableString.Invariant(
-            $"turn-info: offered={turn.Offered};available={turn.Available};blocks={turn.Blocks};hunger={turn.Hunger:F3};vampSkill={turn.Skill:F1};strength={turn.Strength:F1};targetDistance={turn.TargetDistance:F1};inBed={turn.InBed};turnReach={VampireTurningSystem.TurnReach:F0};ritualSeconds={VampireTurningRules.RitualSeconds:F0}");
+            $"turn-info: offered={turn.Offered};available={turn.Available};blocks={turn.Blocks};hunger={turn.Hunger:F3};blood={turn.Blood:F1};vampSkill={turn.Skill:F1};strength={turn.Strength:F1};targetDistance={turn.TargetDistance:F1};inBed={turn.InBed};turnReach={VampireTurningSystem.TurnReach:F0};ritualSeconds={VampireTurningRules.RitualSeconds:F0};bloodCost={VampireTurningRules.BloodCost:F0}");
     }
 
     internal static string? TurnFailureNotice(CharacterSnapshot actor, CharacterSnapshot target)

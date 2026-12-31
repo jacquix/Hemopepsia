@@ -21,9 +21,20 @@ public static class VampireFeedPolicy
         bool unconscious,
         bool bloodRemaining,
         bool canPickUp,
-        bool friendlyOrPlayer)
+        bool friendlyOrPlayer,
+        bool inPlayerOwnedCage = false)
     {
-        if (!organic || friendlyOrPlayer || !bloodRemaining)
+        if (!organic || !bloodRemaining)
+        {
+            return false;
+        }
+
+        if (inPlayerOwnedCage)
+        {
+            return true;
+        }
+
+        if (friendlyOrPlayer)
         {
             return false;
         }

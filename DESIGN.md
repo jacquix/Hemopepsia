@@ -9,11 +9,17 @@
 > installed v0.60.0 runtime assemblies, with the earlier v0.51.0, v0.53.0, v0.56.0 and v0.58.0
 > research revalidated for the upgrade. This is static investigation plus the noted
 > headless checks, not a full in-game proof of behaviour.
-> **Next roadmap (updated by 0.1.11, D44):** item 1, automatic feeding, and
+> **Next roadmap (updated by 0.3.0, D47):** item 1, automatic feeding, and
 > item 3, in-place Turning, are implemented. Turn is now an in-bed walk-up
 > feeding ritual with the shared Feed animation and gradual 20-second Hunger
-> drain. The new-character clone route is discarded. The multi-NPC readiness
-> notes remain as guidance for ongoing verification.
+> plus Blood drain. Feed/Turn active range is 10 units; owned-cage prisoners
+> are blood bags; turned uniques keep a dead unique-ledger entry. The
+> new-character clone route is discarded. The multi-NPC readiness
+> notes remain as guidance for ongoing verification. **D47:** all vampire
+> clone races gain Gas weather immunity (and therefore need no air; Meitou
+> 0.60 has no separate breath meter); vampire Hunger now gains 1 HUD point per
+> absolute blood point consumed; the HUD State text shows live Sun Exposure
+> and hunger-tiered Vampirism percentages instead of their timer/description.
 > **Death-cause note (implemented 0.1.4, D37):** see "Lethal-feed death
 > cause: native enum versus a custom 'Fatal vampire bite'" below. The game's
 > `DeathCause` is a closed enum; the implemented overlay keeps the native
@@ -289,7 +295,7 @@ agree with the game's existing Kidnap and medical paths.
     One-shot second-list entries are intentionally transient.
 - **Full-hunger healing:** while a living Hemopepsia vampire's actual Hunger
   is full (3.0 on the bar's 0-3 scale), its `BodyNumber.HealRate` is multiplied
-  by 10 through the character-scoped modifier table
+  by 20 through the character-scoped modifier table
   (`hemopepsia.vampirism.full-hunger-heal`, `ModifierOp.Multiply`). The native
   `MedicalState.HealRate` reads that race value, so ordinary part healing,
   treatment recovery, stun recovery and blood recovery all receive the factor;
@@ -319,13 +325,15 @@ agree with the game's existing Kidnap and medical paths.
   In raw blood points the drain is `0.05 * C` per second (5 points/second at
   `C = 100`) before any ordinary medical changes. A partially drained target
   takes correspondingly less than 40 seconds.
-- Fill the vampire's hunger bar at the same normalized rate: 1% of the target's
-  pool restores 1% of the vampire's bar. With hunger on its 0-3 scale, 100%
-  restoration is 3 hunger points, so the full-pool example is 0.075 hunger
-  points per second over 40 seconds.
+- **Absolute conversion (0.3.0, D47):** each consumed target-blood point
+  restores one HUD hunger point; internal Hunger is HUD/100, so one blood
+  point adds 0.01 internal Hunger (`AddHungerForBlood`). A larger blood pool
+  drains more blood points per second at the same relative drain rate and
+  therefore restores more hunger; the result is still capped at the full
+  3.0 internal/300 HUD bar.
 - **A full hunger bar does not stop feeding.** Cap the vampire's hunger at 100%
   (3 points). While the bar is full, the vampire's healing rate is multiplied
-  by 10; below full it returns to normal. Keep draining the target at the same
+  by 20; below full it returns to normal. Keep draining the target at the same
   rate and under the same normal blood-loss rules until the vampire cancels
   with Stop or the target reaches the depleted threshold.
 - **Depletion means the vanilla lethal threshold, not zero blood.** Zero is in
@@ -420,7 +428,10 @@ supplied the following decisions:
   exposed, refresh it with a short 0.01-game-hour duration; remove it when not
   exposed. The effect is the HUD/tooltip state; the tick system applies damage.
   It saves through the ordinary status-effect STATS fields, so no new
-  persistence shape is needed.
+  persistence shape is needed. Since 0.3.0 the HUD State postfix shows the
+  effective sunburn percentage `(1 - P) * 100` (for example `Sun Exposure 96%`)
+  and replaces the countdown text with that percentage; it is kept in a
+  per-character runtime cache.
 - **Protection:** define `P` as acid-rain protection, where damage is multiplied
   by `1 - P`. Take the strongest applicable factor:
   - clouds: `0.40 * clamp(WeatherState.CloudDensity, 0, 1)`;
@@ -498,12 +509,14 @@ vampire is and trained by successful feeding.
   skill level 0 and at hunger below 90. It is a Good-tone display qualifier
   with no stat terms of its own; the dynamically calculated per-character
   Scale terms carry the actual tiered bonus. It is removed when the character
-  is no longer a living vampire.
+  is no longer a living vampire. Since 0.3.0 its HUD State text is
+  `Vampirism 100%/50%/0%` from the current Hunger tier and its old paragraph
+  description is removed.
 - **Progression:** the first successful feed-start after the Kidnap roll (or
   the unconditional start) on each new victim calls
-  `ModSkill.Gain(stats, 0.2519f)`. That amount is calibrated against the
-  normal cap-101 `CoreGain` curve so four gains from level 0 cross level 1
-  (`0.25` alone stops just short). Any target type gives the same amount; the
+  `ModSkill.Gain(stats, 0.336f)`. That amount is calibrated against the
+  normal cap-101 `CoreGain` curve so three gains from level 0 cross level 1
+  (two stay below). Any target type gives the same amount; the
   same feeder cannot earn XP from the same victim twice. The pair is kept as a
   lasting-id ledger in the mod's `IModSaveData` entry
   `hemopepsia.vampirism` (see `DATA_SCHEMA.md`), so reloading a save does not
@@ -819,11 +832,11 @@ keep working for any player-owned actor.
 > player-owned, same-faction NPCs can now be turned and are restored into the
 > caster's active squad. **0.1.9 (D42)** corrects the playtest proximity
 > gates. **0.1.10 (D43)** supersedes the old bed-area rule: both feeding and
-> turning use a 20-unit active range; the dead target must be inside a bed
+> turning use a 10-unit active range; the dead target must be inside a bed
 > (any bed the game permits, no player-ownership check); a valid Turn makes
 > the PC walk to the target, share Feed's animation, and drain the existing
-> 0.5 Hunger gradually over 20 normal-speed seconds. Interruption before
-> completion forfeits the already-drained Hunger and does not turn the target.
+> 0.5 Hunger plus 20 Blood gradually over 20 normal-speed seconds. Interruption
+> before completion forfeits the already-drained resources and does not turn the target.
 
 **Assessment: implemented in place.** The target character stays the same
 runtime character, so its name, stats, skills, parts, inventory, equipment and
@@ -850,9 +863,9 @@ mod changes its race to the matching vampire clone and brings it back alive.
    only when it belongs to the caster's player faction (same `Faction`); a
    living non-vampire player-owned NPC is still not a Turn target because it
    is not dead. Actor: living,
-   player-owned vampire, not down/carried/in combat; within 20 units of the
+   player-owned vampire, not down/carried/in combat; within 10 units of the
    target (right-click active range); at least
-   0.5 Hunger (50 HUD points), and the target's `Stats.Strength` must be
+   0.5 Hunger (50 HUD points) and at least 20 Blood, and the target's `Stats.Strength` must be
    **strictly lower** than the actor's effective Vampirism skill level.
    `VampireTurningRules.CanPayHunger` and `CanOverpower` in Core implement
    the boundaries; equal Strength is refused.
@@ -866,7 +879,7 @@ mod changes its race to the matching vampire clone and brings it back alive.
    Turn one-shot order (row 1001). The caster walks to the target; on reaching
    it, the same `VampireFeedSystem.ShowFeedingClip`/`ClearFeedingClip` helpers
    Feed uses play the "medic" clip. The total 0.5 internal Hunger (50 HUD)
-   drains continuously over 20 normal-speed seconds using `world.TickSeconds`.
+   and 20 Blood drain continuously over 20 normal-speed seconds using `world.TickSeconds`.
    If the task/order is interrupted, the target leaves the bed, the caster
    becomes invalid/in combat or anything fails revalidation, the Turn stops
    without turning and the already-drained Hunger is not refunded. Only after
@@ -874,8 +887,11 @@ mod changes its race to the matching vampire clone and brings it back alive.
    (same `ApplyAppearance`/keep-medical logic as ScriptSetRace) to change to
    the clone race, build the body's `MedicalContext`, call
    `MedicalState.Resuscitate`, clear corpse decay fields (`DiedTick`,
-   `DiedEarlierTicks`, `HasFlies`, `Burst`), stand the body, and revive its
-   unique record through `Uniques.Revive` where applicable. For a non-player
+   `DiedEarlierTicks`, `HasFlies`, `Burst`), and stand the body. A turned
+   unique keeps its `UniqueCharacters` entry Dead for world-state validation:
+   unbind its handle with `Uniques.Left` (so population refresh cannot mark
+   the dead entry Freed for a player-owned body) and set
+   `CharacterCold.FormerUnique = true`. For a non-player
    target, call `JoinPlayerSquad(world, target, casterSquad)`. For a dead
    player-owned target, first call `SquadManagement.RestoreFromDeadSquad` to
    leave `__DEAD_SQUAD__`, then move the living member into the caster's squad
@@ -890,8 +906,8 @@ mod changes its race to the matching vampire clone and brings it back alive.
    tick(s). For a formerly non-player target, `JoinPlayerSquad` turns
    `IsPlayer` true and performs the player-side join; for a player-owned
    target, restore-plus-Move leaves it in the caster's active squad. Existing
-   crimes/bounties/relationships are kept (in-place), and unique records are
-   revived as above. Decapitated and carried bodies, caged/imprisoned bodies,
+   crimes/bounties/relationships are kept (in-place), and former unique bodies
+   keep the dead ledger entry as above. Decapitated and carried bodies, caged/imprisoned bodies,
    and dead bodies not placed inside a bed are refused.
 
 **Engine pieces used:**
@@ -931,7 +947,7 @@ runtime character and only does the in-place race/revive/squad join above.
   qualifies. The old completed-player-owned-bed bier gate and its code are
   removed.
 - **No extra furniture or animation asset is required.** The player places
-  the corpse in a bed, selects a vampire within 20 units and clicks Turn. The
+  the corpse in a bed, selects a vampire within 10 units and clicks Turn. The
   vampire then walks to the target and shares Feed's animation helper
   (`ShowFeedingClip`/`ClearFeedingClip`); changing the Feed presentation in
   that helper also changes Turn. Custom coffins/graves, new VFX or corpse
@@ -945,8 +961,8 @@ runtime character and only does the in-place race/revive/squad join above.
 - Strict comparison: target Strength equal to the caster's Vampirism level is
   refused; lower succeeds; higher fails. Test modified/effective values and a
   target that changed between menu and execution.
-- Hunger exactly 50 points can pay; less is refused. A started ritual drains
-  exactly 50 HUD points (0.5 internal) gradually over about 20 normal-speed
+- Hunger exactly 50 points and Blood 20 can pay; less is refused. A started ritual drains
+  exactly 50 HUD Hunger (0.5 internal) and 20 Blood gradually over about 20 normal-speed
   seconds; interruption keeps any partial drain and does not turn the target.
 - Race becomes the corresponding vampire clone; name, stats/skills, stats
   modifiers, appearance, inventory and equipment are unchanged (compare
@@ -970,9 +986,9 @@ runtime character and only does the in-place race/revive/squad join above.
 1. **M0/M1 — multi-NPC foundation and automatic feeding: implemented in 0.1.5
    and fixed for simultaneous feeders in 0.1.6 (D38/D39).**
 2. **M2 — Turn: implemented in 0.1.7 (D40); membership lifted in 0.1.8
-   (D41); 20-unit active range and walk-up in-bed ritual with shared Feed
-   animation and gradual 20-second Hunger drain in 0.1.10 (D43).** Right-click
-   Turn row, serial validation, strict Strength/Vampirism and 50-point Hunger
+   (D41); 10-unit active range and walk-up in-bed ritual with shared Feed
+   animation and gradual 20-second Hunger+Blood drain in 0.2.1 (D46).** Right-click
+   Turn row, serial validation, strict Strength/Vampirism and 50-point Hunger + 20 Blood
    rules, in-place race + revive + squad move. Uniques use the engine's unique
    revive; decapitated and non-bed bodies are refused.
 3. **M3 — optional presentation/custom bier:** not requested and not present;
@@ -984,7 +1000,7 @@ runtime character and only does the in-place race/revive/squad join above.
 preempt ordinary jobs while not fighting real orders, but skip permanent/
 manual Feed; automatic targets reuse legal Feed eligibility plus the vanilla
 no-crime `IsLootTheft` filter and Hold/selection gates; active Feed/Turn range
-is 20 units; Turn is in-place on the same runtime character and requires the
+is 10 units; Turn is in-place on the same runtime character and requires the
 dead target to be inside a bed.
 
 ## Lethal-feed death cause: native enum versus a custom "Fatal vampire bite" (design; implemented 0.1.4)

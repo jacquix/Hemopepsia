@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Numerics;
 using Hemopepsia.Core;
@@ -78,6 +79,7 @@ internal sealed class SunExposureSystem : ITickSystem, IWorldReady
     private const double EffectRefreshHours = 0.01d;
 
     private static StatusEffect? _effect;
+    private static readonly ConcurrentDictionary<CharacterId, float> ExposurePercents = new();
     private static readonly Dictionary<string, WeatherDef> Weathers = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, string> RegionIds = new(StringComparer.OrdinalIgnoreCase);
     private int _exposed;
@@ -131,6 +133,7 @@ internal sealed class SunExposureSystem : ITickSystem, IWorldReady
         _fallbackSamples = 0;
         _lastProtection = 0f;
         _lastRegion = "";
+        ExposurePercents.Clear();
     }
 
     public void SlowWorld(World world)
@@ -175,6 +178,7 @@ internal sealed class SunExposureSystem : ITickSystem, IWorldReady
                 || tickSeconds <= 0f
                 || medical is null)
             {
+                ExposurePercents.TryRemove(id, out _);
                 effect.Remove(world, id);
                 continue;
             }
@@ -199,6 +203,7 @@ internal sealed class SunExposureSystem : ITickSystem, IWorldReady
                 SunExposureRules.RegionalProtection(region));
 
             effect.Apply(world, id, EffectRefreshHours, 1);
+            ExposurePercents[id] = MathF.Round(Math.Clamp(1f - protection, 0f, 1f) * 100f);
 
             float damageSeconds = tickSeconds * MathF.Max(
                 0f,
@@ -218,6 +223,9 @@ internal sealed class SunExposureSystem : ITickSystem, IWorldReady
         _lastProtection = lastProtection;
         _lastRegion = lastRegion;
     }
+
+    internal static bool TryGetExposurePercent(CharacterId id, out float percent) =>
+        ExposurePercents.TryGetValue(id, out percent);
 
     private static bool TryRegionalWeather(
         World world,

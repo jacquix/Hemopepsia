@@ -46,7 +46,7 @@ there.
 
 ## Installable archive
 
-[`release/Hemopepsia-0.2.0.zip`](release/Hemopepsia-0.2.0.zip) is a ready-to-install
+[`release/Hemopepsia-0.3.0.zip`](release/Hemopepsia-0.3.0.zip) is a ready-to-install
 package. Extract it into `[Kenshi installation folder]\mods` (or the Meitou
 mods root chosen for the install), then enable **Hemopepsia** in the launcher.
 The archive contains one top-level `Hemopepsia/` folder with:
@@ -68,7 +68,9 @@ pwsh ./scripts/package-release.ps1
 - `src/Hemopepsia.Core/` — pure feeding maths, race identity and target-policy
   sun-exposure and vampirism rules, with unit tests.
 - `src/Hemopepsia.Meitou/VampireRaceCatalog.cs` — creates an organic playable
-  clone for each available race in the late data pass.
+  clone for each available race in the late data pass and adds the vanilla
+  Gas weather-immunity entry to every clone; vampires take no gas damage and
+  need no air (Meitou 0.60 has no separate breath meter).
 - `src/Hemopepsia.Meitou/VampireEyeTintLook.cs` and
   `src/Hemopepsia.Core/VampireEyeTintRules.cs` — per-character red-eye
   `LookTint` extras for cloned vampire races, using a calibrated eye-atlas
@@ -80,8 +82,10 @@ pwsh ./scripts/package-release.ps1
 - `src/Hemopepsia.Meitou/VampireFoodLockout.cs` — blocks the food paths for
   vampire races.
 - `src/Hemopepsia.Meitou/VampireFeedSystem.cs` — Feed task walk/approach
-  (4.0-unit start radius), pickup-eligibility matching, Kidnap chance/failed
-  reaction where applicable, blood-to-hunger transfer, depletion, the feeding
+  (10-unit active radius), pickup-eligibility matching, Kidnap chance/failed
+  reaction where applicable, absolute blood-to-hunger transfer (1 consumed
+  target-blood point restores 1 HUD hunger point, so larger blood pools restore
+  more hunger), depletion, the feeding
   `medic` placeholder animation, native Stop cleanup, standard Assault
   reporting, lethal-drain kill credit, hidden one-shot Feed orders with a
   named HUD goal, a Fatal vampire bite message for validated lethal feeds
@@ -90,17 +94,22 @@ pwsh ./scripts/package-release.ps1
   vampires with Hunger below 220 automatically feed on the nearest
   consequence-free legal-loot target within 100 units, stopping at full
   Hunger or depletion; they do not trigger on Hold or selection and add no
-  job row. A dead non-vampire NPC placed inside a bed can be turned by a
-  living player vampire within 20 units (including dead same-faction
+  job row. Prisoners in player-owned cages are valid manual and automatic
+  blood-bag targets even while awake and conscious, always succeed without a
+  Kidnap roll, and speak from `blood_bag_phrases.txt` while being fed.
+  A dead non-vampire NPC placed inside a bed can be turned by a
+  living player vampire within 10 units (including dead same-faction
   player-owned NPCs): the vampire walks to the target, plays the same Feed
-  animation used by feeding while Hunger drains gradually over 20 normal-speed
-  seconds (the full 50 HUD points), and interruption keeps the partial loss
-  without turning. On completion the same character changes to
+  animation used by feeding while 50 HUD Hunger and 20 Blood drain gradually
+  over 20 normal-speed seconds; interruption keeps the partial loss without
+  turning. On completion the same character changes to
   its vampire clone race, is revived, joins the caster's squad and receives
   the normal vampire systems, after the strict race, Strength/Vampirism,
-  Hunger and furniture gates pass.
+  Hunger/Blood and in-bed gates pass. A turned unique keeps its unique ledger
+  entry in the Dead state for world-state validation even though the same
+  character is now alive and player-owned.
 - `src/Hemopepsia.Meitou/VampireTurningSystem.cs` — serial in-place Turn
-  transaction on the original dead NPC, its saved squad/unique revival
+  transaction on the original dead NPC, its saved-squad and unique dead-ledger
   cleanup, and the per-character validations.
 - `src/Hemopepsia.Meitou/VampireFeedKillCreditPatch.cs` — death-report prefix
   that attributes a feeding kill to its player feeder before the game's native
@@ -112,12 +121,20 @@ pwsh ./scripts/package-release.ps1
 - `src/Hemopepsia.Meitou/VampireWitnessRemarks.cs` — ambient disgusted
   speech-bubble remarks from a visible nearby NPC when non-criminal feeding
   starts, using the editable phrase list.
+- `src/Hemopepsia.Meitou/VampireBloodBagPhrases.cs` — random awake-prisoner
+  remarks while feeding from a player-owned-cage blood bag, using the editable
+  `blood_bag_phrases.txt` list.
 - `src/Hemopepsia.Meitou/VampireUiExtension.cs` — right-click Feed and Turn
   rows plus the cached snapshot/menu data used by their eligibility checks,
   including Feed's native-context-menu success-chance column.
 - `src/Hemopepsia.Meitou/SunExposureSystem.cs` — the `Sun Exposure` status
   effect and daytime direct-sky tick damage for player-owned Hemopepsia
-  vampires, with cloud, rain and Deadlands protection.
+  vampires, with cloud, rain and Deadlands protection. Also caches the live
+  effective exposure percentage for the HUD State text.
+- `src/Hemopepsia.Meitou/VampireStatusTextPatch.cs` — HUD State-text postfix:
+  shows `Sun Exposure N%` (effective sunburn strength, not the timer) and
+  `Vampirism 100%/50%/0%` from the current hunger tier, without the Vampirism
+  description.
 - `src/Hemopepsia.Meitou/HemopepsiaNote.cs` and
   `src/Hemopepsia.Meitou/VampireCreationNotePatch.cs` — the Wanted-style
   `Tech Hunter's Notes: Hemopepsia` item, whose description is embedded from
@@ -127,16 +144,20 @@ pwsh ./scripts/package-release.ps1
   `src/Hemopepsia.Meitou/VampirismProfilePatch.cs` — the Vampirism skill,
   dynamic hunger-tiered attribute/skill modifiers, always-present status
   effect, per-feeder unique-victim XP ledger, non-vampire UI hiding, and
-  freshly calculated per-profile bonus values in both stats windows; also the
-  x10 native healing-rate bonus while Hunger is full.
+  whole-number per-profile bonus values in both stats windows; also the x20
+  native healing-rate bonus while Hunger is full and a progression curve in
+  which three new victims take level 0 to level 1.
 - `src/Hemopepsia.Meitou/HemopepsiaCommands.cs` — local verification commands
   `hemo-debug-race`, `hemo-debug-feed`, `hemo-debug-status`,
   `hemo-debug-hunger`, `hemo-debug-vampirism`, `hemo-debug-turn` and
-  `hemo-debug-turn-info`; `hemo-debug-putinbed` is a local verification aid.
+  `hemo-debug-turn-info`; `hemo-debug-putinbed` and `hemo-debug-putincage` are
+  local verification aids.
 - `mod/Hemopepsia/meitou.json` — manifest (id `hemopepsia`, entry
   `Hemopepsia.Meitou.HemopepsiaMod`, API 11, game range `>=0.60.0 <0.61.0`).
 - `mod/Hemopepsia/witness_phrases.txt` — user-editable lines spoken by those
   witnesses.
+- `mod/Hemopepsia/blood_bag_phrases.txt` — user-editable lines spoken by
+  awake prisoners in player-owned cages while being fed.
 - `tests/Hemopepsia.Tests/` — identity, manifest, race-identity, target-policy,
   feeding-maths, sun-protection, note-identity and vampirism tests.
 
@@ -153,6 +174,15 @@ copy at `[Kenshi installation folder]\mods\Hemopepsia\witness_phrases.txt`.
   without restarting the game.
 - If the file is deleted or unreadable, five built-in default phrases are
   used. If it exists but has no non-empty lines, witnesses stay silent.
+
+## Editing blood-bag phrases
+
+Edit `mod/Hemopepsia/blood_bag_phrases.txt` in the repository, or the deployed
+copy at `[Kenshi installation folder]\mods\Hemopepsia\blood_bag_phrases.txt`.
+The format is the same as the witness list: one non-empty phrase per line.
+The five defaults are shipped, and a caged prisoner who is awake and conscious
+speaks one randomly while being fed from. If the file is missing or unreadable,
+the five defaults are used; an intentionally empty file keeps them silent.
 
 ## Design status
 

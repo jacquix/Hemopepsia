@@ -20,6 +20,7 @@ namespace Hemopepsia.Meitou;
 
 internal sealed record TurnCommand(CharacterId Actor, CharacterId Target) : SimCommand;
 internal sealed record PutInBedCommand(CharacterId Target) : SimCommand;
+internal sealed record PutInCageCommand(CharacterId Target) : SimCommand;
 internal sealed record TurnFailureNoticeCommand(
     CharacterId Actor,
     CharacterId Target,
@@ -36,7 +37,7 @@ internal sealed class VampireTurningSystem : ITickSystem, ITaskOwner, IOrderOwne
     public const int TurnRowNumber = 1001;
     public static readonly TaskType TurnRow = (TaskType)TurnRowNumber;
 
-    internal const float TurnReach = 20f;
+    internal const float TurnReach = 10f;
     private const float ApproachReach = 4f;
     private const long RetryApproachTicks = 15;
     private const float HungerEpsilon = 0.0001f;
@@ -80,6 +81,7 @@ internal sealed class VampireTurningSystem : ITickSystem, ITaskOwner, IOrderOwne
         public long NextApproachTick { get; set; }
         public double DrainSeconds { get; set; }
         public float DrainedHunger { get; set; }
+        public float DrainedBlood { get; set; }
         public ModClip? AppliedClip { get; set; }
     }
 
@@ -147,6 +149,10 @@ internal sealed class VampireTurningSystem : ITickSystem, ITaskOwner, IOrderOwne
             {
                 TryPutInBed(world, putInBed.Target);
             }
+            else if (command is PutInCageCommand putInCage)
+            {
+                TryPutInCage(world, putInCage.Target);
+            }
             else if (command is TurnFailureNoticeCommand notice)
             {
                 _lastResult = FormattableString.Invariant(
@@ -182,6 +188,33 @@ internal sealed class VampireTurningSystem : ITickSystem, ITaskOwner, IOrderOwne
         }
         _lastResult = FormattableString.Invariant(
             $"putinbed:failed;target={target};tried={tried}");
+    }
+
+    private void TryPutInCage(World world, CharacterId target)
+    {
+        if (!world.Characters.TryResolveNext(target, out int slot)
+            || world.Characters.Cold(slot) is null)
+        {
+            _lastResult = "putincage:missing-target";
+            return;
+        }
+
+        Vector3 position = world.Characters.Next[slot].Position;
+        List<Fixture> cages = new(world.Fixtures.Cages);
+        cages.Sort((left, right) =>
+            DistanceXz(position, left.Position).CompareTo(DistanceXz(position, right.Position)));
+        int tried = 0;
+        foreach (Fixture cage in cages)
+        {
+            tried++;
+            if (world.Fixtures.Imprison(world, target, cage, 999999f, null))
+            {
+                _lastResult = FormattableString.Invariant(
+                    $"putincage:target={target};cage={cage.Id};owner={cage.Owner};tried={tried}");
+                return;
+            }
+        }
+        _lastResult = FormattableString.Invariant($"putincage:failed;target={target};tried={tried}");
     }
 
     public void SlowWorld(World world)
@@ -375,6 +408,11 @@ internal sealed class VampireTurningSystem : ITickSystem, ITaskOwner, IOrderOwne
         if (requireFullHunger && !VampireTurningRules.CanPayHunger(actorMedical.Hunger))
         {
             reason = "insufficient-hunger";
+            return false;
+        }
+        if (requireFullHunger && !VampireTurningRules.CanPayBlood(actorMedical.Blood))
+        {
+            reason = "insufficient-blood";
             return false;
         }
 
@@ -683,6 +721,7 @@ internal sealed class VampireTurningSystem : ITickSystem, ITaskOwner, IOrderOwne
         state.Phase = TurnPhase.Draining;
         state.DrainSeconds = 0;
         state.DrainedHunger = 0;
+        state.DrainedBlood = 0;
         _startedRituals++;
         state.AppliedClip = VampireFeedSystem.ShowFeedingClip(world, actor);
         _lastResult = FormattableString.Invariant(
@@ -745,6 +784,22 @@ internal sealed class VampireTurningSystem : ITickSystem, ITaskOwner, IOrderOwne
             }
             actorMedical.Hunger = Math.Max(0f, actorMedical.Hunger - delta);
             state.DrainedHunger = desired;
+        }
+
+        float desiredBlood = (float)(
+            VampireTurningRules.BloodCost
+            * state.DrainSeconds
+            / VampireTurningRules.RitualSeconds);
+        float bloodDelta = desiredBlood - state.DrainedBlood;
+        if (bloodDelta > 0f)
+        {
+            if (actorMedical.Blood + HungerEpsilon < bloodDelta)
+            {
+                FinishTurn(world, actorSlot, state, "interrupted:blood-exhausted", turned: false, endTask: true);
+                return;
+            }
+            actorMedical.Blood = Math.Max(0f, actorMedical.Blood - bloodDelta);
+            state.DrainedBlood = desiredBlood;
         }
 
         state.AppliedClip = VampireFeedSystem.ShowFeedingClip(world, actor);
@@ -833,12 +888,23 @@ internal sealed class VampireTurningSystem : ITickSystem, ITaskOwner, IOrderOwne
             TaskStart.Stand(world.Characters, targetSlot);
             world.Characters.Next[targetSlot].Velocity = Vector3.Zero;
         }
+        string? deadUnique = null;
         if (!target.FormerUnique)
         {
             string? unique = world.Uniques.RecordOf(targetId);
             if (unique is not null)
             {
-                world.Uniques.Revive(unique);
+                // The world-state ledger checks UniqueState: keep this unique
+                // recorded Dead even though its original body is now alive and
+                // player-owned. Unbinding the handle stops RefreshUniques from
+                // calling Freed for a dead entry whose character is a player.
+                if (world.Uniques.StateOf(unique) != UniqueState.Dead)
+                {
+                    world.Uniques.Died(unique, byPlayer: false, target.Faction);
+                }
+                world.Uniques.Left(targetId);
+                target.FormerUnique = true;
+                deadUnique = unique;
             }
         }
 
@@ -880,7 +946,11 @@ internal sealed class VampireTurningSystem : ITickSystem, ITaskOwner, IOrderOwne
         }
 
         result = FormattableString.Invariant(
-            $"turned:actor={state.Actor};target={targetId};race={cloneId};squad={squadId};tick={world.Tick}");
+            $"turned:actor={state.Actor};target={targetId};race={cloneId};squad={squadId};tick={world.Tick}")
+            + (deadUnique is null
+                ? ""
+                : FormattableString.Invariant(
+                    $";unique={deadUnique};uniqueState={world.Uniques.StateOf(deadUnique)};uniqueBound={world.Uniques.RecordOf(targetId) is not null}"));
         return true;
     }
 

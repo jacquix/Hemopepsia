@@ -25,6 +25,7 @@ public sealed class HemopepsiaMod : IMod, IModDataPhase
         SunExposureSystem.Register(context);
         VampirismSystem.Register(context);
         VampireWitnessRemarks.Initialize(context);
+        VampireBloodBagPhrases.Initialize(context);
         context.AddLookExtras(VampireEyeTintLook.Extras);
         context.AddJobType(VampireFeedSystem.Row, "Feed");
         context.AddJobType(VampireTurningSystem.TurnRow, "Turn");
@@ -95,5 +96,10 @@ public sealed class HemopepsiaMod : IMod, IModDataPhase
             "hemo-debug-putinbed <c:slot.generation>",
             "Put one character into its nearest bed for local Turn verification.",
             HemopepsiaCommands.PutInBed);
+        context.AddConsoleCommand(
+            "hemo-debug-putincage",
+            "hemo-debug-putincage <c:slot.generation>",
+            "Put one character into its nearest cage for local blood-bag verification.",
+            HemopepsiaCommands.PutInCage);
     }
 }

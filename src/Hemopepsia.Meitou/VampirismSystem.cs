@@ -75,8 +75,7 @@ internal sealed class VampirismSystem : ITickSystem, IWorldReady, IModSaveData, 
         _effect = context.AddStatusEffect(
             new StatusEffect(EffectId, "Vampirism")
             {
-                Description =
-                    "Vampiric power rises with the Hunger level: full benefits at 200 or more, half at 90 through 199, none below 90.",
+                Description = "",
                 Tone = StatusEffectTone.Good,
                 Stacking = StatusEffectStacking.Refresh,
                 MaxStacks = 1,

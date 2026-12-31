@@ -10,7 +10,8 @@ public static class VampireFeedingRules
     public const double FullDrainSeconds = 40.0;
     public const double NormalizedDrainPerSecond = 1.0 / FullDrainSeconds;
     public const float MaxHunger = 3.0f;
-    public const float FullHungerHealMultiplier = 10.0f;
+    public const float FullHungerHealMultiplier = 20.0f;
+    public const float HungerPerBloodPoint = 0.01f;
 
     public static double BloodPoolSpan(double bloodCapacity) => bloodCapacity * 2.0;
 
@@ -20,18 +21,21 @@ public static class VampireFeedingRules
     public static double BloodDrainPerTick(double bloodCapacity, double tickSeconds) =>
         BloodDrainPerSecond(bloodCapacity) * tickSeconds;
 
-    public static double HungerGainPerTick(double fullHunger, double tickSeconds) =>
-        fullHunger * NormalizedDrainPerSecond * tickSeconds;
-
     public static double NormalizedBlood(double blood, double bloodCapacity) =>
         (blood + bloodCapacity) / BloodPoolSpan(bloodCapacity);
 
     public static bool HasBloodRemaining(double blood, double bloodCapacity) =>
         bloodCapacity > 0.0 && blood > -bloodCapacity;
 
-    public static float AddHunger(float currentHunger, double tickSeconds)
+    /// <summary>
+    /// One target-blood point restores one HUD hunger point: HUD hunger is
+    /// MedicalState.Hunger times 100, so the internal gain is blood x 0.01.
+    /// </summary>
+    public static float AddHungerForBlood(float currentHunger, double bloodConsumed)
     {
-        double next = currentHunger + HungerGainPerTick(MaxHunger, tickSeconds);
+        double current = float.IsFinite(currentHunger) ? Math.Max(0.0, currentHunger) : 0.0;
+        double blood = double.IsFinite(bloodConsumed) ? Math.Max(0.0, bloodConsumed) : 0.0;
+        double next = current + blood * HungerPerBloodPoint;
         return (float)Math.Min(MaxHunger, next);
     }
 

@@ -20,17 +20,26 @@ public sealed class VampireFeedingRulesTests
     }
 
     [Fact]
-    public void HungerGainsAtTheSameNormalizedRate()
+    public void HungerGainsFromActualConsumedBloodAtOneHudPointPerBloodPoint()
+    {
+        Assert.Equal(0.1f, VampireFeedingRules.AddHungerForBlood(0f, 10.0), 5);
+        Assert.Equal(3f, VampireFeedingRules.AddHungerForBlood(2.95f, 100.0));
+        Assert.Equal(3f, VampireFeedingRules.AddHungerForBlood(3f, 1.0));
+        Assert.Equal(0.01f, VampireFeedingRules.AddHungerForBlood(float.NaN, 1.0), 5);
+    }
+
+    [Fact]
+    public void ABiggerBloodPoolRestoresMoreHungerPerSecond()
     {
         const double tickSeconds = 1.0 / 30.0;
+        double smallBlood = VampireFeedingRules.BloodDrainPerTick(50.0, tickSeconds);
+        double largeBlood = VampireFeedingRules.BloodDrainPerTick(250.0, tickSeconds);
 
-        double hungerGained = 1200 * VampireFeedingRules.HungerGainPerTick(3.0, tickSeconds);
-
-        Assert.Equal(3.0, hungerGained, 9);
-        Assert.Equal(0.075, VampireFeedingRules.HungerGainPerTick(3.0, 1.0), 9);
-        Assert.Equal(0.075f, VampireFeedingRules.AddHunger(0f, 1.0), 6);
-        Assert.Equal(3f, VampireFeedingRules.AddHunger(2.95f, 1.0));
-        Assert.Equal(3f, VampireFeedingRules.AddHunger(3f, 1.0));
+        Assert.True(largeBlood > smallBlood);
+        Assert.True(
+            VampireFeedingRules.AddHungerForBlood(0f, largeBlood)
+            > VampireFeedingRules.AddHungerForBlood(0f, smallBlood));
+        Assert.Equal(1.0f, VampireFeedingRules.AddHungerForBlood(0f, 2.0 * 50.0), 5);
     }
 
     [Fact]
@@ -47,9 +56,9 @@ public sealed class VampireFeedingRulesTests
     [Theory]
     [InlineData(0f, 1f)]
     [InlineData(2.99f, 1f)]
-    [InlineData(3f, 10f)]
-    [InlineData(3.5f, 10f)]
-    public void OnlyAFullHungerBarGivesTheTenfoldHealingRate(float hunger, float expected)
+    [InlineData(3f, 20f)]
+    [InlineData(3.5f, 20f)]
+    public void OnlyAFullHungerBarGivesTheTwentyfoldHealingRate(float hunger, float expected)
     {
         Assert.Equal(expected, VampireFeedingRules.HealRateMultiplier(hunger));
     }

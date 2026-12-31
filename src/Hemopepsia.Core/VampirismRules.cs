@@ -7,9 +7,9 @@ public static class VampirismRules
 {
     public const float FullHunger = 2.0f;
     public const float HalfHunger = 0.9f;
-    // On the normal cap-101 curve, four gains from level 0 cross level 1
-    // at this amount (0.25 alone reaches only about 0.993).
-    public const float XpPerNewVictim = 0.2519f;
+    // On the normal cap-101 curve, three gains from level 0 cross level 1
+    // at this amount; two gains do not (0.33555 is the three-gain threshold).
+    public const float XpPerNewVictim = 0.336f;
 
     public static float TierFactor(float hunger)
     {
@@ -30,6 +30,6 @@ public static class VampirismRules
         float percent = BonusScale(skillLevel, hunger) * 100f;
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{statLabel} +{percent:0.00}%");
+            $"{statLabel} +{percent:0}%");
     }
 }

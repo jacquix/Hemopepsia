@@ -44,7 +44,11 @@ internal static class HemopepsiaCommands
         float vampSkill = -1f;
         float strength = -1f;
         float selectedHunger = -1f;
+        float selectedBlood = -1f;
+        float hudBlood = -1f;
+        float hudBloodCapacity = -1f;
         int selectedSquad = -1;
+        string selectedRecord = "none";
         if (context.Selected.Count > 0 && context.Snapshot is { } snapshot)
         {
             CharacterId selected = context.Selected[0];
@@ -67,7 +71,11 @@ internal static class HemopepsiaCommands
                         strength = allSkills[(int)StatsEnumerated.Strength];
                     }
                     selectedHunger = character.Body?.Hunger ?? -1f;
+                    selectedBlood = character.Body?.Blood ?? -1f;
+                    hudBlood = character.Hud?.Blood ?? -1f;
+                    hudBloodCapacity = character.Hud?.BloodCapacity ?? -1f;
                     selectedSquad = character.SquadId;
+                    selectedRecord = character.RecordId ?? "null";
                     feedJobs = 0;
                     foreach (PermaJob job in character.Jobs)
                     {
@@ -81,7 +89,7 @@ internal static class HemopepsiaCommands
             }
         }
         return FormattableString.Invariant(
-            $"{feed};{sun};{note};{vampirism};{turning};selected.activity={activity};selected.orders={orders};selected.feedJobs={feedJobs};selected.squad={selectedSquad};selected.vampSkill={vampSkill:F1};selected.strength={strength:F1};selected.hunger={selectedHunger:F3};creation.pending={VampireCreation.Pending};creation.active={VampireCreation.Active}");
+            $"{feed};{sun};{note};{vampirism};{turning};selected.activity={activity};selected.orders={orders};selected.feedJobs={feedJobs};selected.squad={selectedSquad};selected.record={selectedRecord};selected.vampSkill={vampSkill:F1};selected.strength={strength:F1};selected.hunger={selectedHunger:F3};selected.blood={selectedBlood:F4};selected.hudBlood={hudBlood:F3};selected.hudBloodCapacity={hudBloodCapacity:F3};creation.pending={VampireCreation.Pending};creation.active={VampireCreation.Active}");
     }
 
     public static string SetHunger(ConsoleCommandContext context)
@@ -220,11 +228,23 @@ internal static class HemopepsiaCommands
         return FormattableString.Invariant($"hemo-debug-putinbed: queued target={target}");
     }
 
+    public static string PutInCage(ConsoleCommandContext context)
+    {
+        if (context.Arguments.Count == 0
+            || !TryParseCharacterId(context.Arguments[0], out CharacterId target))
+        {
+            return "usage: hemo-debug-putincage <c:slot.generation>";
+        }
+        context.Enqueue(new PutInCageCommand(target) { Tick = context.Tick });
+        return FormattableString.Invariant($"hemo-debug-putincage: queued target={target}");
+    }
+
     public static string Races(GameDatabase data)
     {
         IReadOnlyList<string> clones = VampireRaceCatalog.CloneIds(data);
+        int gasImmune = VampireRaceCatalog.GasImmuneCloneCount(data);
         return FormattableString.Invariant(
-            $"vampireClones={clones.Count};ids=[{string.Join(", ", clones)}]");
+            $"vampireClones={clones.Count};gasImmune={gasImmune};ids=[{string.Join(", ", clones)}]");
     }
 
     public static bool TryParseCharacterId(string text, out CharacterId id)
