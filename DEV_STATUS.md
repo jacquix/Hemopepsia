@@ -9,8 +9,8 @@
   `jacquix/Hemopepsia`.
 - Code mod pinned to Meitou **0.60.0** (`Meitou.References` 0.60.0,
   `gameVersion >=0.60.0 <0.61.0`, `apiVersion` 11).
-- Current mod release version: **0.3.0** (D47; see
-  `release/Hemopepsia-0.3.0.zip`).
+- Current mod release version: **0.3.1** (D48; see
+  `release/Hemopepsia-0.3.1.zip`).
 - The shared per-user SDK is `[Meitou shared folder]\dotnet\dotnet.exe`;
   the shared Meitou v0.60.0 docs snapshot (119 files) is at
   `[Meitou shared folder]\docs\v0.60.0\`.
@@ -523,7 +523,7 @@ staged. No history rewrite or secret removal was necessary. Added the
 
 Added a directly downloadable, install-ready build to the repository:
 
-- `release/Hemopepsia-0.3.0.zip` contains one top-level `Hemopepsia/` folder
+- `release/Hemopepsia-0.3.1.zip` contains one top-level `Hemopepsia/` folder
   with the manifest, `.mod` stub, Release `Hemopepsia.Meitou.dll` and
   `Hemopepsia.Core.dll`, and `witness_phrases.txt` (five entries).
 - Archive entries use portable forward-slash names. Extracting into a Meitou
@@ -531,9 +531,9 @@ Added a directly downloadable, install-ready build to the repository:
   ready `Hemopepsia/` folder.
 - `scripts/package-release.ps1` builds the solution in Release, checks all
   five required files, and regenerates the version-named archive from the
-  manifest version. After the D47 0.3.0 build the archive is 64,849 bytes;
+  manifest version. After the D48 0.3.1 build the archive is 64,848 bytes;
   its SHA-256 is
-  `55d88fa18513e16e45ad1392da07c4fb8e5b5f87935d765abdad18b243219fe0`.
+  `9e3b20a58ac2507687380408aa93dec26f1efde1f7d930317a7afb56a492bef7`.
 - Verification extracted the archive into a clean temporary folder and ran
   `meitou-tools mod-check` against that extracted `Hemopepsia` folder for 120
   ticks: PASS. This checks the actual archive payload rather than only the
@@ -1544,10 +1544,39 @@ screenshot shows the new percentage State text, and 0.60.0 `mod-check` PASS for
 contains six files, size 64,849 bytes; SHA-256
 `55d88fa18513e16e45ad1392da07c4fb8e5b5f87935d765abdad18b243219fe0`.
 
+## D48 — 0.3.1: friendly/player/non-organic Feed targets are always invalid
+
+Instituted the requested top-priority Feed exclusion rule.
+
+- **Core rule order:** `VampireFeedPolicy.IsEligibleTarget` now rejects
+  `!organic`, `friendlyOrPlayer`, or `!bloodRemaining` **before** checking
+  `inPlayerOwnedCage`. A blood-bag prisoner can only reach the owned-cage
+  allowance when organic, non-friendly, not player-owned and still has blood.
+  This covers all manual and automatic Feed eligibility paths because both
+  use the same helper; `IsAutomaticTargetAllowed` cannot re-allow an excluded
+  character because `IsEligibleTarget` is checked first.
+- **UI parity:** `VampireUiExtension.CanFeed` now rejects `target.IsPlayer`
+  unconditionally (previously a player-owned prisoner in an owned cage was
+  allowed), keeps the existing `is robot`/`hud.Robot` non-organic rejection,
+  and passes the actor-relative `friendlyOrPlayer` predicate to the Core rule.
+  Player-owned/friendly prisoners in player-owned cages therefore show no
+  Feed action and cannot be fed serially; hostile organic prisoners remain
+  valid always-success blood bags.
+- **Tests:** updated the owned-cage theory so friendly/player cases are false
+  while hostile awake/dead cases stay true, and added
+  `TopPriorityExclusionsOverrideOwnedCageEligibility` covering non-organic,
+  friendly, bloodless and combined exclusions inside a player-owned cage.
+  Total **113/113 tests** pass.
+- **Verification:** clean Debug/Release builds; 0.60.0 `mod-check` PASS for
+  120 ticks on the extracted archive and installed build. Archive size 64,848
+  bytes; SHA-256
+  `9e3b20a58ac2507687380408aa93dec26f1efde1f7d930317a7afb56a492bef7`.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2026-12-31 | **D48 — 0.3.1 top-priority Feed exclusions.** Organic, non-friendly, non-player-owned is now the leading gate in `VampireFeedPolicy`; friendly/player/non-organic caged prisoners cannot be blood bags. UI unconditionally rejects `target.IsPlayer` and non-organics. Updated owned-cage tests plus new combined top-priority test (113/113); 0.60.0 archive/installed mod-check PASS. |
 | 2026-12-31 | **D47 — 0.3.0 Additional Items #2.** Added Gas weather immunity to all six cloned vampire races (no separate air meter exists); patched HUD State text to show effective Sun Exposure percentage without timer and hunger-tiered Vampirism 100/50/0% without description; changed Feeding to absolute 1 target-blood point = 1 HUD Hunger point (larger pools restore more). 112/112 tests, HUD screenshot/race diagnostic verified, 0.60.0 archive/installed mod-check PASS. Commit also includes local 0.2.1/D46 changes. |
 | 2026-12-31 | **D46 — 0.2.1 Additional items.** Feed/Turn range 20→10; full-Hunger heal multiplier 10→20; owned-cage prisoners become always-successful manual/auto blood bags with editable `blood_bag_phrases.txt` and awake-prisoner remarks; turned uniques keep a Dead/unbound unique ledger entry; Turn additionally drains 20 Blood alongside 50 Hunger over the same 20 seconds (start requires ≥20 Blood); Vampirism sheet percentages round to whole integers; XP curve retuned for three bites level 0→1. 111/111 tests, 0.60.0 archive/installed mod-check PASS. |
 | 2026-12-30 | **D45 — 0.2.0 adopt Meitou 0.60.0.** Updated `Meitou.References` to 0.60.0, manifest `gameVersion >=0.60.0 <0.61.0` (API 11 unchanged), synced v0.60.0 docs, updated current pin docs and manifest test. User-requested mod bump to 0.2.0. 101/101 tests; Debug/Release; 0.60.0 mod-check on extracted archive and installed build PASS. |

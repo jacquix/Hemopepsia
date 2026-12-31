@@ -139,7 +139,7 @@ internal sealed class VampireUiExtension : IUiExtension
             || actor.Down
             || actor.Body is { Dead: true } or { Unconscious: true }
             || !IsVampire(actor)
-            || (target.IsPlayer && !imprisonedInPlayerOwnedCage))
+            || target.IsPlayer)
         {
             return false;
         }

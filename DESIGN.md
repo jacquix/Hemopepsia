@@ -12,14 +12,17 @@
 > **Next roadmap (updated by 0.3.0, D47):** item 1, automatic feeding, and
 > item 3, in-place Turning, are implemented. Turn is now an in-bed walk-up
 > feeding ritual with the shared Feed animation and gradual 20-second Hunger
-> plus Blood drain. Feed/Turn active range is 10 units; owned-cage prisoners
-> are blood bags; turned uniques keep a dead unique-ledger entry. The
+> plus Blood drain. Feed/Turn active range is 10 units; organic hostile
+> owned-cage prisoners are blood bags; turned uniques keep a dead unique-ledger entry. The
 > new-character clone route is discarded. The multi-NPC readiness
 > notes remain as guidance for ongoing verification. **D47:** all vampire
 > clone races gain Gas weather immunity (and therefore need no air; Meitou
 > 0.60 has no separate breath meter); vampire Hunger now gains 1 HUD point per
 > absolute blood point consumed; the HUD State text shows live Sun Exposure
 > and hunger-tiered Vampirism percentages instead of their timer/description.
+> **D48:** friendly characters, player-owned characters and non-organic
+> characters (skeletons/machines) are top-priority exclusions from every Feed
+> target path, including owned-cage blood bags.
 > **Death-cause note (implemented 0.1.4, D37):** see "Lethal-feed death
 > cause: native enum versus a custom 'Fatal vampire bite'" below. The game's
 > `DeathCause` is a closed enum; the implemented overlay keeps the native

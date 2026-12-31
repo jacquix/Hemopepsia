@@ -1,6 +1,6 @@
 {
   "id": "hemopepsia",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "apiVersion": 11,
   "gameVersion": ">=0.60.0 <0.61.0",
   "assemblies": [

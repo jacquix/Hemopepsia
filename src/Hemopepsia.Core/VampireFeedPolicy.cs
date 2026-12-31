@@ -24,7 +24,9 @@ public static class VampireFeedPolicy
         bool friendlyOrPlayer,
         bool inPlayerOwnedCage = false)
     {
-        if (!organic || !bloodRemaining)
+        // Top-priority exclusions: friendly/player characters and non-organics
+        // are never feeding targets, regardless of imprisonment or state.
+        if (!organic || friendlyOrPlayer || !bloodRemaining)
         {
             return false;
         }
@@ -32,11 +34,6 @@ public static class VampireFeedPolicy
         if (inPlayerOwnedCage)
         {
             return true;
-        }
-
-        if (friendlyOrPlayer)
-        {
-            return false;
         }
 
         if (animal)

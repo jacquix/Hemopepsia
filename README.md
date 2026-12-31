@@ -46,7 +46,7 @@ there.
 
 ## Installable archive
 
-[`release/Hemopepsia-0.3.0.zip`](release/Hemopepsia-0.3.0.zip) is a ready-to-install
+[`release/Hemopepsia-0.3.1.zip`](release/Hemopepsia-0.3.1.zip) is a ready-to-install
 package. Extract it into `[Kenshi installation folder]\mods` (or the Meitou
 mods root chosen for the install), then enable **Hemopepsia** in the launcher.
 The archive contains one top-level `Hemopepsia/` folder with:
@@ -94,8 +94,9 @@ pwsh ./scripts/package-release.ps1
   vampires with Hunger below 220 automatically feed on the nearest
   consequence-free legal-loot target within 100 units, stopping at full
   Hunger or depletion; they do not trigger on Hold or selection and add no
-  job row. Prisoners in player-owned cages are valid manual and automatic
-  blood-bag targets even while awake and conscious, always succeed without a
+  job row. Organic, non-friendly, non-player-owned prisoners in player-owned
+  cages are valid manual and automatic blood-bag targets even while awake and
+  conscious, always succeed without a
   Kidnap roll, and speak from `blood_bag_phrases.txt` while being fed.
   A dead non-vampire NPC placed inside a bed can be turned by a
   living player vampire within 10 units (including dead same-faction

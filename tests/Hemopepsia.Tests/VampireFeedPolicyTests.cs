@@ -46,8 +46,8 @@ public sealed class VampireFeedPolicyTests
 
     [Theory]
     [InlineData(false, false, false, true)]
-    [InlineData(true, false, true, true)]
-    [InlineData(false, true, true, true)]
+    [InlineData(true, false, true, false)]
+    [InlineData(false, true, true, false)]
     [InlineData(true, true, false, true)]
     public void OwnedCagePrisonersAreValidBloodBags(
         bool dead,
@@ -62,6 +62,15 @@ public sealed class VampireFeedPolicyTests
                 unconscious: unconscious,
                 friendlyOrPlayer: friendlyOrPlayer,
                 inPlayerOwnedCage: true));
+    }
+
+    [Fact]
+    public void TopPriorityExclusionsOverrideOwnedCageEligibility()
+    {
+        Assert.False(Eligible(isDead: true, organic: false, inPlayerOwnedCage: true));
+        Assert.False(Eligible(isDead: true, friendlyOrPlayer: true, inPlayerOwnedCage: true));
+        Assert.False(Eligible(isDead: true, bloodRemaining: false, inPlayerOwnedCage: true));
+        Assert.False(Eligible(isDead: true, organic: false, friendlyOrPlayer: true, inPlayerOwnedCage: true));
     }
 
     [Theory]
