@@ -14,6 +14,30 @@ public static class VampireFeedPolicy
     public static bool ShouldSeekAutomaticFeed(float hunger) =>
         float.IsFinite(hunger) && hunger < AutomaticFeedBelowHunger;
 
+    /// <summary>
+    /// Automatic feeding ranks all viable targets by the blood still available
+    /// down to the lethal boundary, then prefers the nearer target and the lower
+    /// character slot when pools tie.
+    /// </summary>
+    public static bool IsBetterAutomaticTarget(
+        double candidateBloodPool,
+        float candidateDistanceSquared,
+        int candidateSlot,
+        double bestBloodPool,
+        float bestDistanceSquared,
+        int bestSlot)
+    {
+        if (candidateBloodPool != bestBloodPool)
+        {
+            return candidateBloodPool > bestBloodPool;
+        }
+        if (candidateDistanceSquared != bestDistanceSquared)
+        {
+            return candidateDistanceSquared < bestDistanceSquared;
+        }
+        return candidateSlot < bestSlot;
+    }
+
     public static bool IsEligibleTarget(
         bool organic,
         bool isDead,

@@ -1,7 +1,7 @@
 # Hemopepsia
 
 Hemopepsia is an independent **Meitou code mod** for Kenshi, targeting Meitou
-**0.60.0** and code-mod API 11. The implementation described in `DESIGN.md` is
+**0.61.0** and code-mod API 11. The implementation described in `DESIGN.md` is
 in place in code; build, unit tests and a headless load check are green.
 Initial in-game feeding and Assault testing passed; continued in-game
 verification and bugfixing are in progress. The daytime vampire sun-exposure
@@ -11,8 +11,8 @@ kneeling `medic` placeholder animation on the actor.
 
 ## Requirements
 
-- Kenshi with MeitouClient **0.60.x**
-- The shared per-user .NET 11 SDK and Meitou v0.60.0 tools described in
+- Kenshi with MeitouClient **0.61.x**
+- The shared per-user .NET 11 SDK and Meitou v0.61.0 tools described in
   `SETUP.md`
 
 Meitou docs are cached per version in the shared Meitou folder; refresh them
@@ -36,7 +36,7 @@ With Meitou closed, from the repository root in Git Bash:
 Optional headless check from PowerShell:
 
 ```powershell
-.\scripts\verify-release.ps1 -Version 0.60.0 -Saves [savegame] -Label postdeploy -Installed
+.\scripts\verify-release.ps1 -Version 0.61.0 -Saves [savegame] -Label postdeploy -Installed
 ```
 
 The build copies the adapter and Core DLLs into `mod/Hemopepsia/`; deployment
@@ -46,7 +46,7 @@ there.
 
 ## Installable archive
 
-[`release/Hemopepsia-0.3.1.zip`](release/Hemopepsia-0.3.1.zip) is a ready-to-install
+[`release/Hemopepsia-0.3.2.zip`](release/Hemopepsia-0.3.2.zip) is a ready-to-install
 package. Extract it into `[Kenshi installation folder]\mods` (or the Meitou
 mods root chosen for the install), then enable **Hemopepsia** in the launcher.
 The archive contains one top-level `Hemopepsia/` folder with:
@@ -70,7 +70,7 @@ pwsh ./scripts/package-release.ps1
 - `src/Hemopepsia.Meitou/VampireRaceCatalog.cs` — creates an organic playable
   clone for each available race in the late data pass and adds the vanilla
   Gas weather-immunity entry to every clone; vampires take no gas damage and
-  need no air (Meitou 0.60 has no separate breath meter).
+  need no air (Meitou has no separate breath meter).
 - `src/Hemopepsia.Meitou/VampireEyeTintLook.cs` and
   `src/Hemopepsia.Core/VampireEyeTintRules.cs` — per-character red-eye
   `LookTint` extras for cloned vampire races, using a calibrated eye-atlas
@@ -84,15 +84,17 @@ pwsh ./scripts/package-release.ps1
 - `src/Hemopepsia.Meitou/VampireFeedSystem.cs` — Feed task walk/approach
   (10-unit active radius), pickup-eligibility matching, Kidnap chance/failed
   reaction where applicable, absolute blood-to-hunger transfer (1 consumed
-  target-blood point restores 1 HUD hunger point, so larger blood pools restore
+  target-blood point restores 1 HUD hunger point, drained at a fixed **5 blood
+  points per second** for every pool size; larger pools take longer but restore
   more hunger), depletion, the feeding
   `medic` placeholder animation, native Stop cleanup, standard Assault
   reporting, lethal-drain kill credit, hidden one-shot Feed orders with a
   named HUD goal, a Fatal vampire bite message for validated lethal feeds
   (while keeping the native BloodLoss cause for game logic), and user-owned
   permanent Feed jobs added only by Shift+Feed. Inactive player-faction
-  vampires with Hunger below 220 automatically feed on the nearest
-  consequence-free legal-loot target within 100 units, stopping at full
+  vampires with Hunger below 220 automatically feed on the viable
+  consequence-free legal-loot target with the highest available blood pool
+  within 100 units (ties prefer nearer, then lower slot), stopping at full
   Hunger or depletion; they do not trigger on Hold or selection and add no
   job row. Organic, non-friendly, non-player-owned prisoners in player-owned
   cages are valid manual and automatic blood-bag targets even while awake and
@@ -154,7 +156,7 @@ pwsh ./scripts/package-release.ps1
   `hemo-debug-turn-info`; `hemo-debug-putinbed` and `hemo-debug-putincage` are
   local verification aids.
 - `mod/Hemopepsia/meitou.json` — manifest (id `hemopepsia`, entry
-  `Hemopepsia.Meitou.HemopepsiaMod`, API 11, game range `>=0.60.0 <0.61.0`).
+  `Hemopepsia.Meitou.HemopepsiaMod`, API 11, game range `>=0.61.0 <0.62.0`).
 - `mod/Hemopepsia/witness_phrases.txt` — user-editable lines spoken by those
   witnesses.
 - `mod/Hemopepsia/blood_bag_phrases.txt` — user-editable lines spoken by

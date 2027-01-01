@@ -128,6 +128,38 @@ public sealed class VampireFeedPolicyTests
         Assert.Equal(expected, VampireFeedPolicy.ShouldSeekAutomaticFeed(hunger));
     }
 
+    [Fact]
+    public void AutomaticFeedingPrefersTheHighestBloodPoolEvenWhenFartherAway()
+    {
+        Assert.True(VampireFeedPolicy.IsBetterAutomaticTarget(
+            candidateBloodPool: 400.0,
+            candidateDistanceSquared: 900f,
+            candidateSlot: 7,
+            bestBloodPool: 200.0,
+            bestDistanceSquared: 4f,
+            bestSlot: 1));
+        Assert.False(VampireFeedPolicy.IsBetterAutomaticTarget(
+            candidateBloodPool: 100.0,
+            candidateDistanceSquared: 1f,
+            candidateSlot: 1,
+            bestBloodPool: 200.0,
+            bestDistanceSquared: 900f,
+            bestSlot: 7));
+    }
+
+    [Fact]
+    public void AutomaticFeedingBreaksBloodPoolTiesByDistanceThenSlot()
+    {
+        Assert.True(VampireFeedPolicy.IsBetterAutomaticTarget(
+            200.0, 4f, 8, 200.0, 9f, 2));
+        Assert.False(VampireFeedPolicy.IsBetterAutomaticTarget(
+            200.0, 9f, 1, 200.0, 4f, 8));
+        Assert.True(VampireFeedPolicy.IsBetterAutomaticTarget(
+            200.0, 4f, 2, 200.0, 4f, 8));
+        Assert.False(VampireFeedPolicy.IsBetterAutomaticTarget(
+            200.0, 4f, 8, 200.0, 4f, 2));
+    }
+
     private static bool Eligible(
         bool isDead,
         bool organic = true,

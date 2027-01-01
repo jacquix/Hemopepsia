@@ -11,10 +11,10 @@ public sealed class VampireFeedingRulesTests
         const double capacity = 100.0;
         const double tickSeconds = 1.0 / 30.0;
 
-        double drained = 1200 * VampireFeedingRules.BloodDrainPerTick(capacity, tickSeconds);
+        double drained = 1200 * VampireFeedingRules.BloodDrainPerTick(tickSeconds);
 
         Assert.Equal(2.0 * capacity, drained, 6);
-        Assert.Equal(5.0, VampireFeedingRules.BloodDrainPerSecond(capacity), 9);
+        Assert.Equal(5.0, VampireFeedingRules.BloodPointsPerSecond, 9);
         Assert.Equal(0.0, VampireFeedingRules.NormalizedBlood(-capacity, capacity), 9);
         Assert.Equal(1.0, VampireFeedingRules.NormalizedBlood(capacity, capacity), 9);
     }
@@ -29,17 +29,25 @@ public sealed class VampireFeedingRulesTests
     }
 
     [Fact]
-    public void ABiggerBloodPoolRestoresMoreHungerPerSecond()
+    public void BloodDrainsAtAFixedFivePointsPerSecondForEveryPoolSize()
     {
         const double tickSeconds = 1.0 / 30.0;
-        double smallBlood = VampireFeedingRules.BloodDrainPerTick(50.0, tickSeconds);
-        double largeBlood = VampireFeedingRules.BloodDrainPerTick(250.0, tickSeconds);
+        double perTick = VampireFeedingRules.BloodDrainPerTick(tickSeconds);
+        Assert.Equal(5.0 / 30.0, perTick, 9);
+        Assert.Equal(5.0, VampireFeedingRules.BloodDrainPerTick(1.0), 9);
+        Assert.Equal(0.0, VampireFeedingRules.BloodDrainPerTick(-1.0), 9);
+        Assert.Equal(40.0, VampireFeedingRules.BloodPoolSpan(100.0) / VampireFeedingRules.BloodPointsPerSecond, 6);
+        Assert.Equal(20.0, VampireFeedingRules.BloodPoolSpan(50.0) / VampireFeedingRules.BloodPointsPerSecond, 6);
+        Assert.Equal(100.0, VampireFeedingRules.BloodPoolSpan(250.0) / VampireFeedingRules.BloodPointsPerSecond, 6);
+    }
 
-        Assert.True(largeBlood > smallBlood);
+    [Fact]
+    public void ABiggerBloodPoolStillRestoresMoreHungerOverItsFullDrain()
+    {
         Assert.True(
-            VampireFeedingRules.AddHungerForBlood(0f, largeBlood)
-            > VampireFeedingRules.AddHungerForBlood(0f, smallBlood));
-        Assert.Equal(1.0f, VampireFeedingRules.AddHungerForBlood(0f, 2.0 * 50.0), 5);
+            VampireFeedingRules.AddHungerForBlood(0f, VampireFeedingRules.BloodPoolSpan(250.0))
+            > VampireFeedingRules.AddHungerForBlood(0f, VampireFeedingRules.BloodPoolSpan(50.0)));
+        Assert.Equal(1.0f, VampireFeedingRules.AddHungerForBlood(0f, VampireFeedingRules.BloodPoolSpan(50.0)), 5);
     }
 
     [Fact]

@@ -1,19 +1,19 @@
 # Hemopepsia — Developer Status
 
-> **Snapshot:** 2026-12-29
+> **Snapshot:** 2027-01-01
 > **Phase:** full implementation plus daytime sun exposure, the creation note, Vampirism and the feeding animation in code; build, tests and headless load check green; in-game verification pending.
 
 ## Current state
 
 - Local Git checkout on `main`; `origin` is the public GitHub repository
   `jacquix/Hemopepsia`.
-- Code mod pinned to Meitou **0.60.0** (`Meitou.References` 0.60.0,
-  `gameVersion >=0.60.0 <0.61.0`, `apiVersion` 11).
-- Current mod release version: **0.3.1** (D48; see
-  `release/Hemopepsia-0.3.1.zip`).
+- Code mod pinned to Meitou **0.61.0** (`Meitou.References` 0.61.0,
+  `gameVersion >=0.61.0 <0.62.0`, `apiVersion` 11).
+- Current mod release version: **0.3.2** (D49; see
+  `release/Hemopepsia-0.3.2.zip`).
 - The shared per-user SDK is `[Meitou shared folder]\dotnet\dotnet.exe`;
-  the shared Meitou v0.60.0 docs snapshot (119 files) is at
-  `[Meitou shared folder]\docs\v0.60.0\`.
+  the shared Meitou v0.61.0 docs snapshot (119 files) is at
+  `[Meitou shared folder]\docs\v0.61.0\`.
 - `HemopepsiaMod` implements `IMod` and `IModDataPhase`. The production code
   implements all planning phases: organic vampire race clones, the shared
   start prompt with a creation-only clone allowlist, skin-tone locking, food
@@ -523,17 +523,18 @@ staged. No history rewrite or secret removal was necessary. Added the
 
 Added a directly downloadable, install-ready build to the repository:
 
-- `release/Hemopepsia-0.3.1.zip` contains one top-level `Hemopepsia/` folder
+- `release/Hemopepsia-0.3.2.zip` contains one top-level `Hemopepsia/` folder
   with the manifest, `.mod` stub, Release `Hemopepsia.Meitou.dll` and
-  `Hemopepsia.Core.dll`, and `witness_phrases.txt` (five entries).
+  `Hemopepsia.Core.dll`, `witness_phrases.txt` (five entries) and
+  `blood_bag_phrases.txt` (five entries).
 - Archive entries use portable forward-slash names. Extracting into a Meitou
   mods root (for the default install, `[Kenshi installation folder]\mods`) creates the
   ready `Hemopepsia/` folder.
 - `scripts/package-release.ps1` builds the solution in Release, checks all
   five required files, and regenerates the version-named archive from the
-  manifest version. After the D48 0.3.1 build the archive is 64,848 bytes;
+  manifest version. After the D49 0.3.2 build the archive is 65,019 bytes;
   its SHA-256 is
-  `9e3b20a58ac2507687380408aa93dec26f1efde1f7d930317a7afb56a492bef7`.
+  `9dd3c0d816f917d93070bf553715e045ee78d193c1667e922e0a1ed95b6750e0`.
 - Verification extracted the archive into a clean temporary folder and ran
   `meitou-tools mod-check` against that extracted `Hemopepsia` folder for 120
   ticks: PASS. This checks the actual archive payload rather than only the
@@ -1572,10 +1573,65 @@ Instituted the requested top-priority Feed exclusion rule.
   bytes; SHA-256
   `9e3b20a58ac2507687380408aa93dec26f1efde1f7d930317a7afb56a492bef7`.
 
+## D49 — 0.3.2: Additional Items #3 and Meitou 0.61.0
+
+Adopted Meitou **0.61.0** and implemented the two notes under **Additional
+Items #3** in `Hemo Wishlist.txt`.
+
+### Meitou 0.61.0 adoption
+
+- `Hemopepsia.Meitou.csproj` now references `Meitou.References` **0.61.0**;
+  manifest `gameVersion` is `>=0.61.0 <0.62.0`, with `apiVersion` unchanged at
+  11. Synced the 119-file v0.61.0 docs snapshot into the shared Meitou docs
+  cache and updated how-to/status references in `AGENTS.md`, `SETUP.md`,
+  `README.md`, `DESIGN.md` and this file.
+- Updated the packaged-manifest test to the new range. The existing custom UI
+  patches and runtime adapters build and run unchanged on 0.61.0; no
+  compatibility code change was required.
+
+### Additional Items #3
+
+- **Auto-feeding chooses the highest blood pool.** `FindAutomaticFeedTarget`
+  no longer picks the nearest viable target. It still scans every viable
+  legal target within the 100-unit radius, including owned-cage blood bags,
+  then ranks them by remaining blood available down to the lethal boundary:
+  `medical.Blood + capacity` (positive for every eligible target).
+  `VampireFeedPolicy.IsBetterAutomaticTarget` prefers the largest pool, with
+  deterministic tie-breaks by nearest squared horizontal distance and then
+  lower character slot. Removed the old best-distance early prune so a farther
+  larger pool can win.
+  - Live 0.61.0 check: near Goat wounded to normalized blood 0.77, farther full
+    Goat at 1.0; auto-feeding selected the farther `c:115.0` (capacity 80.002)
+    instead of the nearer wounded target. Core ranking tests cover a larger
+    pool winning despite greater distance and both tie-breakers.
+- **Fixed blood-drain rate.** Removed the capacity-proportional drain from
+  `VampireFeedingRules`. `BloodPointsPerSecond = 5.0` is now the hard rate for
+  every target; `BloodDrainPerTick(tickSeconds)` no longer takes capacity.
+  This is exactly the old rate for a 100-pool target (200-point full-to-lethal
+  span / 5 = 40 s); a 50-pool target now takes about 20 s and a 250-pool target
+  about 100 s before ordinary medical effects. One absolute blood point still
+  restores one HUD Hunger point, so with the fixed rate every target gives the
+  same Hunger per second while blood lasts, and a larger pool gives more total
+  Hunger over a longer drain.
+  - Live 0.61.0 check during auto-feeding: consecutive 60-tick status samples
+    measured target blood `71.4803 -> 61.6512` (9.8291 points, about 5/s at
+    normal 30 Hz minus ordinary recovery), rather than the old scaled 4/s for
+    its 80 capacity.
+  - Updated feeding-rule tests to assert the same 5/s for any capacity, the
+    reference 40 s / other-pool durations, and that a larger full pool still
+    delivers more total Hunger.
+
+**Verification:** clean Debug/Release builds against Meitou 0.61.0, **116/116
+tests**, live 0.61.0 auto-target and drain checks above, and 0.61.0 `mod-check`
+PASS for 120 ticks on both the extracted archive and the installed 0.3.2 build.
+Archive contains six files, size 65,019 bytes; SHA-256
+`9dd3c0d816f917d93070bf553715e045ee78d193c1667e922e0a1ed95b6750e0`.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2027-01-01 | **D49 — 0.3.2 Additional Items #3 + Meitou 0.61.0.** Adopted 0.61.0 references/manifest range `>=0.61.0 <0.62.0` (API 11), synced docs and pins. Auto-feeding now chooses the viable target with the highest remaining blood pool within range (ties nearer then lower slot; blood bags included). Feeding drains at a fixed 5 blood points/s, removing capacity scaling, while keeping 1 blood point = 1 HUD Hunger. 116/116 tests; live auto selection and rate checks; 0.61.0 archive/installed mod-check PASS. |
 | 2026-12-31 | **D48 — 0.3.1 top-priority Feed exclusions.** Organic, non-friendly, non-player-owned is now the leading gate in `VampireFeedPolicy`; friendly/player/non-organic caged prisoners cannot be blood bags. UI unconditionally rejects `target.IsPlayer` and non-organics. Updated owned-cage tests plus new combined top-priority test (113/113); 0.60.0 archive/installed mod-check PASS. |
 | 2026-12-31 | **D47 — 0.3.0 Additional Items #2.** Added Gas weather immunity to all six cloned vampire races (no separate air meter exists); patched HUD State text to show effective Sun Exposure percentage without timer and hunger-tiered Vampirism 100/50/0% without description; changed Feeding to absolute 1 target-blood point = 1 HUD Hunger point (larger pools restore more). 112/112 tests, HUD screenshot/race diagnostic verified, 0.60.0 archive/installed mod-check PASS. Commit also includes local 0.2.1/D46 changes. |
 | 2026-12-31 | **D46 — 0.2.1 Additional items.** Feed/Turn range 20→10; full-Hunger heal multiplier 10→20; owned-cage prisoners become always-successful manual/auto blood bags with editable `blood_bag_phrases.txt` and awake-prisoner remarks; turned uniques keep a Dead/unbound unique ledger entry; Turn additionally drains 20 Blood alongside 50 Hunger over the same 20 seconds (start requires ≥20 Blood); Vampirism sheet percentages round to whole integers; XP curve retuned for three bites level 0→1. 111/111 tests, 0.60.0 archive/installed mod-check PASS. |

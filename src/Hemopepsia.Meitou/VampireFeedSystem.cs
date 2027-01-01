@@ -1114,7 +1114,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         feed.AppliedClip = ShowFeedingClip(world, actor);
 
         double tickSeconds = world.TickSeconds;
-        double bloodDrained = VampireFeedingRules.BloodDrainPerTick(feed.Capacity, tickSeconds);
+        double bloodDrained = VampireFeedingRules.BloodDrainPerTick(tickSeconds);
         targetMedical.Blood -= (float)bloodDrained;
         _lastBlood = targetMedical.Blood;
         actorMedical.Hunger = VampireFeedingRules.AddHungerForBlood(actorMedical.Hunger, bloodDrained);
@@ -1419,7 +1419,8 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         CharacterHot actorHot = characters.Next[actorSlot];
         float limitSquared = VampireFeedPolicy.AutomaticFeedSearchRadius
             * VampireFeedPolicy.AutomaticFeedSearchRadius;
-        float bestSquared = float.PositiveInfinity;
+        double bestBloodPool = double.NegativeInfinity;
+        float bestDistanceSquared = float.PositiveInfinity;
         CharacterId best = CharacterId.None;
 
         for (int slot = 0; slot < characters.HighWater; slot++)
@@ -1446,21 +1447,32 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             float dz = hot.Position.Z - actorHot.Position.Z;
             float distanceSquared = (dx * dx) + (dz * dz);
             if (!float.IsFinite(distanceSquared)
-                || distanceSquared > limitSquared
-                || distanceSquared > bestSquared
-                || (distanceSquared == bestSquared && slot > targetSlot))
+                || distanceSquared > limitSquared)
             {
                 continue;
             }
 
             if (target.Medical is not { } targetMedical
-                || !IsEligibleTarget(world, actorSlot, slot, target, targetMedical, out _)
+                || !IsEligibleTarget(world, actorSlot, slot, target, targetMedical, out float capacity)
                 || !IsAutomaticTargetAllowed(world, actor, target))
             {
                 continue;
             }
 
-            bestSquared = distanceSquared;
+            double bloodPool = Math.Max(0.0, targetMedical.Blood + capacity);
+            if (!VampireFeedPolicy.IsBetterAutomaticTarget(
+                    bloodPool,
+                    distanceSquared,
+                    slot,
+                    bestBloodPool,
+                    bestDistanceSquared,
+                    targetSlot))
+            {
+                continue;
+            }
+
+            bestBloodPool = bloodPool;
+            bestDistanceSquared = distanceSquared;
             targetSlot = slot;
             best = targetId;
         }

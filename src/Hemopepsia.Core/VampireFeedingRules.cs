@@ -2,24 +2,24 @@ namespace Hemopepsia.Core;
 
 /// <summary>
 /// Pure conversion rules for the planned blood-for-hunger replacement.
-/// A full-to-lethal feed spans 2C (blood at +C down to -C) and is intended to
-/// take 40 seconds; hunger gains the same normalized percentage as blood lost.
+/// A full-to-lethal feed spans 2C (blood at +C down to -C). Blood drains at the
+/// fixed historic reference rate of 5 points/second (100 blood pool, 40 s).
 /// </summary>
 public static class VampireFeedingRules
 {
-    public const double FullDrainSeconds = 40.0;
-    public const double NormalizedDrainPerSecond = 1.0 / FullDrainSeconds;
+    public const double ReferenceBloodPool = 100.0;
+    public const double BloodPointsPerSecond = 5.0;
+    public const double ReferenceFullDrainSeconds = ReferenceBloodPool * 2.0 / BloodPointsPerSecond;
     public const float MaxHunger = 3.0f;
     public const float FullHungerHealMultiplier = 20.0f;
     public const float HungerPerBloodPoint = 0.01f;
 
     public static double BloodPoolSpan(double bloodCapacity) => bloodCapacity * 2.0;
 
-    public static double BloodDrainPerSecond(double bloodCapacity) =>
-        BloodPoolSpan(bloodCapacity) * NormalizedDrainPerSecond;
-
-    public static double BloodDrainPerTick(double bloodCapacity, double tickSeconds) =>
-        BloodDrainPerSecond(bloodCapacity) * tickSeconds;
+    public static double BloodDrainPerTick(double tickSeconds) =>
+        tickSeconds > 0.0 && double.IsFinite(tickSeconds)
+            ? BloodPointsPerSecond * tickSeconds
+            : 0.0;
 
     public static double NormalizedBlood(double blood, double bloodCapacity) =>
         (blood + bloodCapacity) / BloodPoolSpan(bloodCapacity);

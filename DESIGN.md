@@ -5,11 +5,11 @@
 > code.
 > Initial in-game feeding/Assault testing passed; bugfixing continues.
 > **Requirements:** `Hemo Wishlist.txt`.
-> **Basis:** the pinned Meitou v0.60.0 documentation and inspection of the
-> installed v0.60.0 runtime assemblies, with the earlier v0.51.0, v0.53.0, v0.56.0 and v0.58.0
+> **Basis:** the pinned Meitou v0.61.0 documentation and inspection of the
+> installed v0.61.0 runtime assemblies, with the earlier v0.51.0, v0.53.0, v0.56.0, v0.58.0 and v0.60.0
 > research revalidated for the upgrade. This is static investigation plus the noted
 > headless checks, not a full in-game proof of behaviour.
-> **Next roadmap (updated by 0.3.0, D47):** item 1, automatic feeding, and
+> **Next roadmap (updated by 0.3.2, D49):** item 1, automatic feeding, and
 > item 3, in-place Turning, are implemented. Turn is now an in-bed walk-up
 > feeding ritual with the shared Feed animation and gradual 20-second Hunger
 > plus Blood drain. Feed/Turn active range is 10 units; organic hostile
@@ -23,6 +23,10 @@
 > **D48:** friendly characters, player-owned characters and non-organic
 > characters (skeletons/machines) are top-priority exclusions from every Feed
 > target path, including owned-cage blood bags.
+> **D49 / Meitou 0.61.0:** the mod now targets Meitou 0.61.0/API 11. Feeding
+> drains at a fixed 5 blood points per second regardless of target capacity
+> (the rate a 100-pool target already used); automatic feeding ranks viable
+> targets by remaining blood down to the lethal boundary, including blood bags.
 > **Death-cause note (implemented 0.1.4, D37):** see "Lethal-feed death
 > cause: native enum versus a custom 'Fatal vampire bite'" below. The game's
 > `DeathCause` is a closed enum; the implemented overlay keeps the native
@@ -321,19 +325,18 @@ agree with the game's existing Kidnap and medical paths.
   `+C`; the wishlist's lethal boundary is the threshold at `-C`. That makes
   the usable pool span `2C`, not `C`. The normalized pool is therefore
   `(Blood + C) / (2C)`, with full at 1 and the lethal boundary at 0.
-- **Slowed rate (2026-12-27):** the original design drained 5 percentage
-  points of the normalized pool per second (20 seconds full-to-lethal). At the
-  user's request that progression is halved: **2.5 percentage points per
-  second**, so a full pool reaches the lethal threshold in about 40 seconds.
-  In raw blood points the drain is `0.05 * C` per second (5 points/second at
-  `C = 100`) before any ordinary medical changes. A partially drained target
-  takes correspondingly less than 40 seconds.
+- **Fixed absolute rate (0.3.2, D49):** the drain is a hard **5 blood points
+  per second** for every target, regardless of `C`. This is the rate the former
+  scaled rule gave a 100-pool target (`0.05 * 100`); the scaling multiplier is
+  removed. A full-to-lethal pool spans `2C`, so a 100-pool target takes about
+  40 seconds, a 50-pool target 20 seconds and a 250-pool target 100 seconds
+  before ordinary medical changes.
 - **Absolute conversion (0.3.0, D47):** each consumed target-blood point
   restores one HUD hunger point; internal Hunger is HUD/100, so one blood
-  point adds 0.01 internal Hunger (`AddHungerForBlood`). A larger blood pool
-  drains more blood points per second at the same relative drain rate and
-  therefore restores more hunger; the result is still capped at the full
-  3.0 internal/300 HUD bar.
+  point adds 0.01 internal Hunger (`AddHungerForBlood`). With the fixed rate,
+  every target gives the same Hunger per second while blood remains; a larger
+  blood pool lasts longer and therefore restores more Hunger over its full
+  drain, still capped at the full 3.0 internal/300 HUD bar.
 - **A full hunger bar does not stop feeding.** Cap the vampire's hunger at 100%
   (3 points). While the bar is full, the vampire's healing rate is multiplied
   by 20; below full it returns to normal. Keep draining the target at the same
@@ -345,8 +348,9 @@ agree with the game's existing Kidnap and medical paths.
   already dead, continue while its blood pool remains above the same depleted
   boundary, then force-stop. Do not stop at zero and do not invent a separate
   zero-blood boundary.
-- The 40-second figure is the feed contribution from a full pool. Ordinary
-  bleeding, healing or other medical processes may still run concurrently
+- The 40-second figure is the feed contribution from a full 100-blood-pool
+  reference target (other `C` scale as `2C / 5` seconds). Ordinary bleeding,
+  healing or other medical processes may still run concurrently
   unless a later decision explicitly suspends them; an already-bleeding target
   may therefore reach the threshold sooner. The exact interaction needs a
   test and should not be hidden in the feed timer.
@@ -686,8 +690,10 @@ right-click.
    rules (organic, not friendly/player, blood remaining, valid dead/down/asleep
    state), plus the no-crime condition `!CrimeSystem.IsLootTheft(world, actor,
    target)` and an automatic-only reservation check so two vampires cannot
-   claim the same victim. Choose the nearest by squared horizontal distance,
-   deterministic tie-break by character id/slot. Do not require line of sight
+   claim the same victim. Rank every viable candidate, blood bags included, by
+   its remaining blood pool `Blood + C` (the blood available down to the lethal
+   boundary): choose the highest. Break equal-pool ties by nearest squared
+   horizontal distance, then lower character slot, deterministically. Do not require line of sight
    for v1. A walk failure must not immediately re-pick the same target in a
    tight loop.
 4. Reserve the target, create an automatic one-shot (`OrderEntry` in
@@ -1147,13 +1153,13 @@ accordingly); no changes to the number of death observer events.
 - **API level:** the scaffolding manifest originally declared API 3. The
   Phase 0 spike build now uses later hooks (including `IModDataPhase`,
   `AddConsoleCommand` and `ITaskOwner`), so the manifest declares API 11 to
-  match the v0.60.0 runtime. Keep the declaration aligned with the surface
+  match the v0.61.0 runtime. Keep the declaration aligned with the surface
   actually used.
 - **Public surface versus runtime internals:** documented mod hooks are the
   first choice. Cloning/filtering, the native title dialog and some medical
   integration reach members beyond the documented mod extension surface
   (publicized runtime internals). Keep those behind narrow adapters and treat
-  them as pinned to 0.60.x, not as a stable public contract.
+  them as pinned to 0.61.x, not as a stable public contract.
 - **Persistence:** with the race id as the marker, no new persisted shape is
   planned, so no `DATA_SCHEMA.md` bump is expected for this design. Active
   feeding is transient. If a future decision adds per-character vampire
@@ -1169,7 +1175,7 @@ accordingly); no changes to the number of death observer events.
   prompt in both UI modes, right-click row, cancellation, food lockout, skin
   tone lock (including reset/randomise/import and race or gender switches),
   clone absence outside explicit vampire creation, continued draining at full
-  hunger, the 40-second drain, blood thresholds, death event and witness
+  hunger, the drain rate, blood thresholds, death event and witness
   reaction need in-game checks, plus save/reload and mod-removal tests.
 
 ## Proposed implementation order
@@ -1227,8 +1233,8 @@ normal hunger drain and starvation.
 ### Phase 4 — Feed task (implemented in code, in-game check pending)
 
 Add the menu row, command and task, walk-to-target, the per-target-class
-chance/success rule and failed-kidnap route, the 40-second drain and equal
-hunger conversion, continued draining at a full hunger bar, target validation,
+  chance/success rule and failed-kidnap route, the drain and absolute hunger
+  conversion, continued draining at a full hunger bar, target validation,
 all stop conditions and the normal R/Stop path.
 
 ### Phase 5 — Crime and reactions (implemented in code, in-game check pending)
@@ -1283,9 +1289,11 @@ determinism, live play, both UI modes and the confirmed product details below.
    floating progress bar. The target's Blood bar and the actor's Hunger bar
    remain the numeric feedback. A bespoke feeding animation is a shelved
    future addition.
-8. **Feeding speed (2026-12-27):** halve the progression speed relative to
-   the original 20-second full-to-lethal design: both blood loss and the
-   equivalent normalized hunger fill now take 40 seconds from a full pool.
+8. **Feeding speed (2026-12-27, superseded by D49):** halve the progression
+   speed relative to the original 20-second full-to-lethal design: both blood
+   loss and the equivalent normalized hunger fill took 40 seconds from a full
+   pool. D49 replaces this scaling with a fixed 5 absolute blood points/s and
+   an absolute blood-to-Hunger conversion.
 
 The revised wishlist and these clarifications settle the earlier questions
 about UI scope, clone visibility, feed rate, unit conversion, depletion,
