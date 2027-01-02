@@ -118,6 +118,8 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     private int _autoFullStops;
     private string _lastAutoEvent = "none";
     private string _lastEvent = "none";
+    private string _lastJobDecision = "none";
+    private string _lastRestore = "none";
     private float _lastChance;
     private float _lastRoll = -1f;
     private float _lastBlood;
@@ -454,7 +456,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         string counts = FormattableString.Invariant(
             $"active={_active.Count};first=[{firstText}];started={_started};completed={_completed};failedRolls={_failedRolls};credited={_attributedDeaths};intents={_jobIntents.Count};oneShots={_oneShots.Count};jobChecks={_jobChecks};jobStarts={_jobStarts};autoActive={_active.Values.Count(feed => feed.Automatic)};autoOneShots={_oneShots.Values.Count(shot => shot.Automatic)};autoQueued={_autoQueued};autoStarted={_autoStarted};autoFullStops={_autoFullStops};autoRetry={_autoRetryAt.Count}");
         return counts + FormattableString.Invariant(
-            $";prisonerRemarks={_prisonerRemarks};chance={_lastChance:F1};roll={_lastRoll:F1};blood={_lastBlood:F4};last=[{_lastEvent}];autoLast=[{_lastAutoEvent}]");
+            $";prisonerRemarks={_prisonerRemarks};chance={_lastChance:F1};roll={_lastRoll:F1};blood={_lastBlood:F4};last=[{_lastEvent}];autoLast=[{_lastAutoEvent}];jobLast=[{_lastJobDecision}];restore=[{_lastRestore}]");
     }
 
     public void Write(Stream stream)
@@ -511,20 +513,30 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
     {
         if (_loadedJobIntents.Count == 0)
         {
+            _lastRestore = "loaded=0";
             return;
         }
 
+        int loaded = _loadedJobIntents.Count;
+        int actors = 0;
+        int targets = 0;
+        int matched = 0;
         foreach ((LastingId actorLasting, LastingId targetLasting, bool needsKidnapRoll) in _loadedJobIntents)
         {
             CharacterId actorId = world.LastingIds.Find(actorLasting);
             CharacterId targetId = world.LastingIds.Find(targetLasting);
-            if (actorId.IsNone
-                || targetId.IsNone
+            if (actorId.IsNone)
+            {
+                continue;
+            }
+            actors++;
+            if (targetId.IsNone
                 || !world.Characters.TryResolveNext(actorId, out int slot)
                 || world.Characters.Cold(slot) is not { } actor)
             {
                 continue;
             }
+            targets++;
 
             // Meitou's mod-job save keys restore the job's type and list
             // position but drop a character target. Reattach the target and
@@ -546,10 +558,13 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
                 _jobIntents[(actorId, targetId)] =
                     new PermanentFeedIntent(targetId, needsKidnapRoll, actorLasting, targetLasting);
                 DecisionSystem.Request(actor);
+                matched++;
                 break;
             }
         }
         _loadedJobIntents.Clear();
+        _lastRestore = FormattableString.Invariant(
+            $"loaded={loaded};actors={actors};targets={targets};matched={matched};intents={_jobIntents.Count}");
     }
 
     private void QueueFeedJob(World world, StartFeedCommand command)
@@ -701,17 +716,12 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             || k >= cold.Jobs.Count
             || cold.Jobs[k].Type != Row)
         {
+            _lastJobDecision = "not a Feed job";
             return DecisionCheck.No("not a Feed job");
         }
 
         CharacterId actorId = characters.IdOf(slot);
         CharacterId targetId = cold.Jobs[k].Character;
-        if (targetId.IsNone
-            || !_jobIntents.TryGetValue((actorId, targetId), out PermanentFeedIntent? intent))
-        {
-            return DecisionCheck.No("no Feed intent");
-        }
-
         RunningTask? running = cold.Running;
         if (running is not null
             && running.Source == TaskSource.Job
@@ -724,35 +734,84 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
                 || !NeedsPermanentFeed(cold, runningMedical))
             {
                 Finish(world, slot, "no-longer-needs-feed");
+                _lastJobDecision = FormattableString.Invariant($"actor={actorId};no longer needs feeding;target={targetId}");
                 return DecisionCheck.No("actor no longer needs feeding");
             }
+            if (targetId.IsNone
+                || !_jobIntents.ContainsKey((actorId, targetId)))
+            {
+                Finish(world, slot, "missing-feed-target");
+                _lastJobDecision = FormattableString.Invariant($"actor={actorId};running target missing;target={targetId}");
+                return DecisionCheck.No("no Feed intent");
+            }
+            _lastJobDecision = FormattableString.Invariant($"actor={actorId};running;target={targetId}");
             return DecisionCheck.Runs;
         }
 
         if (cold.InCombat || cold.Fleeing || cold.IsImprisoned || cold.Gunning is not null)
         {
+            _lastJobDecision = FormattableString.Invariant($"actor={actorId};busy;target={targetId}");
             return DecisionCheck.No("busy");
         }
 
         if (!IsActorFeedable(cold, cold.Medical))
         {
+            _lastJobDecision = FormattableString.Invariant($"actor={actorId};cannot feed now;target={targetId}");
             return DecisionCheck.No("actor cannot feed now");
         }
 
         if (!NeedsPermanentFeed(cold, cold.Medical!))
         {
+            _lastJobDecision = FormattableString.Invariant($"actor={actorId};does not need feeding;target={targetId}");
             return DecisionCheck.No("actor does not need feeding");
         }
 
-        if (!characters.TryResolveNext(targetId, out int targetSlot)
-            || characters.Cold(targetSlot) is not { } target
-            || target.Medical is not { } targetMedical
-            || !IsEligibleTarget(world, slot, targetSlot, target, targetMedical, out _))
+        bool targetValid = !targetId.IsNone
+            && _jobIntents.ContainsKey((actorId, targetId))
+            && characters.TryResolveNext(targetId, out int targetSlot)
+            && characters.Cold(targetSlot) is { } target
+            && target.Medical is { } targetMedical
+            && IsEligibleTarget(world, slot, targetSlot, target, targetMedical, out _);
+        if (!targetValid
+            && !TryRetargetPermanentFeed(world, slot, k, cold, actorId, out targetId))
         {
+            _lastJobDecision = FormattableString.Invariant($"actor={actorId};target not eligible;target={targetId}");
             return DecisionCheck.No("target not eligible");
         }
 
+        _lastJobDecision = FormattableString.Invariant($"actor={actorId};run;target={targetId}");
         return DecisionCheck.Run;
+    }
+
+    private bool TryRetargetPermanentFeed(
+        World world,
+        int actorSlot,
+        int jobIndex,
+        CharacterCold actor,
+        CharacterId actorId,
+        out CharacterId targetId)
+    {
+        targetId = FindAutomaticFeedTarget(world, actorSlot, actor, [], out int targetSlot);
+        if (targetId.IsNone)
+        {
+            return false;
+        }
+
+        PermaJob previous = actor.Jobs[jobIndex];
+        if (!previous.Character.IsNone)
+        {
+            _jobIntents.Remove((actorId, previous.Character));
+        }
+
+        actor.Jobs[jobIndex] = previous with { Character = targetId };
+        LastingId actorLasting = world.LastingIds.GetOrGive(actorId);
+        LastingId targetLasting = world.LastingIds.GetOrGive(targetId);
+        _jobIntents[(actorId, targetId)] =
+            new PermanentFeedIntent(targetId, needsKidnapRoll: false, actorLasting, targetLasting);
+        _lastEvent = FormattableString.Invariant(
+            $"feed-job-retargeted:actor={actorId};target={targetId};tick={world.Tick}");
+        DecisionSystem.Request(actor);
+        return true;
     }
 
     private void FeedJobStart(World world, int slot, int k)

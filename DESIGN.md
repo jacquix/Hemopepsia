@@ -317,6 +317,17 @@ agree with the game's existing Kidnap and medical paths.
     Kidnap-roll flag)` in its own `IModSaveData`; `IWorldReady` reattaches the
     target to the still-existing job row. A missing row is never recreated.
     One-shot second-list entries are intentionally transient.
+  - A permanent row whose saved target no longer resolves (or whose resolved
+    target is no longer feedable) is **retargeted** instead of becoming an
+    inert row: `FeedJobCanRun` calls the same highest-blood-pool auto target
+    chooser (within 100 units, legal/owned-cage targets included), rewrites the
+    row's Character target and replaces its intent (Kidnap roll false for the
+    safe auto-allowed replacement). Existing job rows are still never removed
+    by the mod. This was added in 0.3.4 after the reported quicksave showed 13
+    permanent Feed rows whose shared target had disappeared between
+    autosaves: restoration resolved all 13 actors but zero targets/intents.
+    After the fix those rows rebounded to an available prisoner and began
+    feeding.
 - **Full-hunger healing:** while a living Hemopepsia vampire's actual Hunger
   is full (3.0 on the bar's 0-3 scale), its `BodyNumber.HealRate` is multiplied
   by **`20 + (Vampirism skill / 3)`** through the character-scoped modifier table

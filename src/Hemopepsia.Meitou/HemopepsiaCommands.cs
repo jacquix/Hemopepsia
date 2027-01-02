@@ -49,6 +49,7 @@ internal static class HemopepsiaCommands
         float hudBloodCapacity = -1f;
         int selectedSquad = -1;
         string selectedRecord = "none";
+        string feedJobTargets = "none";
         if (context.Selected.Count > 0 && context.Snapshot is { } snapshot)
         {
             CharacterId selected = context.Selected[0];
@@ -77,19 +78,22 @@ internal static class HemopepsiaCommands
                     selectedSquad = character.SquadId;
                     selectedRecord = character.RecordId ?? "null";
                     feedJobs = 0;
+                    var targets = new List<string>();
                     foreach (PermaJob job in character.Jobs)
                     {
                         if (job.Type == VampireFeedSystem.Row)
                         {
                             feedJobs++;
+                            targets.Add(job.Character.IsNone ? "none" : job.Character.ToString());
                         }
                     }
+                    feedJobTargets = string.Join(",", targets);
                     break;
                 }
             }
         }
         return FormattableString.Invariant(
-            $"{feed};{sun};{note};{vampirism};{turning};selected.activity={activity};selected.orders={orders};selected.feedJobs={feedJobs};selected.squad={selectedSquad};selected.record={selectedRecord};selected.vampSkill={vampSkill:F1};selected.strength={strength:F1};selected.hunger={selectedHunger:F3};selected.blood={selectedBlood:F4};selected.hudBlood={hudBlood:F3};selected.hudBloodCapacity={hudBloodCapacity:F3};creation.pending={VampireCreation.Pending};creation.active={VampireCreation.Active}");
+            $"{feed};{sun};{note};{vampirism};{turning};selected.activity={activity};selected.orders={orders};selected.feedJobs={feedJobs};selected.feedJobTargets=[{feedJobTargets}];selected.squad={selectedSquad};selected.record={selectedRecord};selected.vampSkill={vampSkill:F1};selected.strength={strength:F1};selected.hunger={selectedHunger:F3};selected.blood={selectedBlood:F4};selected.hudBlood={hudBlood:F3};selected.hudBloodCapacity={hudBloodCapacity:F3};creation.pending={VampireCreation.Pending};creation.active={VampireCreation.Active}");
     }
 
     public static string SetHunger(ConsoleCommandContext context)
