@@ -5,8 +5,8 @@
 > code.
 > Initial in-game feeding/Assault testing passed; bugfixing continues.
 > **Requirements:** `Hemo Wishlist.txt`.
-> **Basis:** the pinned Meitou v0.61.0 documentation and inspection of the
-> installed v0.61.0 runtime assemblies, with the earlier v0.51.0, v0.53.0, v0.56.0, v0.58.0 and v0.60.0
+> **Basis:** the pinned Meitou v0.64.0 documentation and inspection of the
+> installed v0.64.0 runtime assemblies, with the earlier v0.51.0, v0.53.0, v0.56.0, v0.58.0, v0.60.0, v0.61.0 and v0.62.0
 > research revalidated for the upgrade. This is static investigation plus the noted
 > headless checks, not a full in-game proof of behaviour.
 > **Next roadmap (updated by 0.3.2, D49):** item 1, automatic feeding, and
@@ -23,10 +23,18 @@
 > **D48:** friendly characters, player-owned characters and non-organic
 > characters (skeletons/machines) are top-priority exclusions from every Feed
 > target path, including owned-cage blood bags.
-> **D49 / Meitou 0.61.0:** the mod now targets Meitou 0.61.0/API 11. Feeding
+> **D49 / Meitou 0.61.0 (pin superseded by D50):** the mod targeted Meitou 0.61.0/API 11. Feeding
 > drains at a fixed 5 blood points per second regardless of target capacity
 > (the rate a 100-pool target already used); automatic feeding ranks viable
 > targets by remaining blood down to the lethal boundary, including blood bags.
+> **D50 / Meitou 0.62.0 (pin superseded by D51):** adopted Meitou 0.62.0/API 11, rebuilds unchanged
+> with no compatibility code changes; mod version remains 0.3.2.
+> **D51 / Meitou 0.64.0 + Round 4:** adopted Meitou 0.64.0/API 11 and
+> version 0.3.3. Shift+Feed now assigns the permanent job to every eligible
+> selected vampire (non-vampires excluded). A permanent Feed job runs only
+> while any body part or Blood is below 100%, or HUD Hunger is below 250.
+> Full-Hunger healing is `20 + (Vampirism skill / 3)` and refreshes when skill
+> or Hunger changes.
 > **Death-cause note (implemented 0.1.4, D37):** see "Lethal-feed death
 > cause: native enum versus a custom 'Fatal vampire bite'" below. The game's
 > `DeathCause` is a closed enum; the implemented overlay keeps the native
@@ -291,7 +299,16 @@ agree with the game's existing Kidnap and medical paths.
     job pass with the actual job index. The mod never inserts or removes
     permanent Feed rows after that user action: completion, Stop, target
     death, or invalidity leave the visible row for the user to remove or
-    reorder. Job-list insertion/removal is entirely user-driven.
+    reorder. Job-list insertion/removal is entirely user-driven. With several
+    selected characters, Shift+Feed appends the job to every selected
+    eligible player-owned Hemopepsia vampire; non-vampires and other invalid
+    selected characters are skipped. `CanFeed` is re-evaluated per actor.
+  - A permanent Feed job runs only while its vampire needs it: **any body part
+    is below 100% health, its Blood is below full capacity, or its HUD Hunger
+    is below 250** (internal 2.5). It starts when any condition is true and
+    stops with `no-longer-needs-feed` once all are false; the visible row stays
+    for the user. Manual one-shot and automatic feeding are not gated by this
+    condition.
   - Both routes carry `TaskSource.Job` through approach and feed. The
     transition from GoTo to Idle also updates `RunningTask.Task`; without it
     the job source saw `Runs == false` and restarted Feed every decision.
@@ -302,15 +319,16 @@ agree with the game's existing Kidnap and medical paths.
     One-shot second-list entries are intentionally transient.
 - **Full-hunger healing:** while a living Hemopepsia vampire's actual Hunger
   is full (3.0 on the bar's 0-3 scale), its `BodyNumber.HealRate` is multiplied
-  by 20 through the character-scoped modifier table
+  by **`20 + (Vampirism skill / 3)`** through the character-scoped modifier table
   (`hemopepsia.vampirism.full-hunger-heal`, `ModifierOp.Multiply`). The native
   `MedicalState.HealRate` reads that race value, so ordinary part healing,
   treatment recovery, stun recovery and blood recovery all receive the factor;
   it composes with the normal Healing rate setting and other modifiers. The
-  factor is removed when Hunger drops below full, the vampire becomes dead or
-  loses its vampire race, and is re-applied from the live Hunger value on load
-  (derived state, no new save field). The bar stays capped and the target's
-  blood drain is unchanged.
+  factor is 20 at skill 0, 30 at skill 30, and 53.333 at skill 100. It is
+  refreshed when the Vampirism skill or Hunger changes, removed when Hunger
+  drops below full, the vampire becomes dead or loses its vampire race, and
+  re-applied from the live values on load (derived state, no new save field).
+  The bar stays capped and the target's blood drain is unchanged.
 - The native `stop_movement` action (R by default) ends the running character
   task. Tie feeding to the task's `Start`/`End` lifecycle so this native stop
   ends the feed through the normal path. A manual one-shot's hidden second-list
@@ -339,7 +357,7 @@ agree with the game's existing Kidnap and medical paths.
   drain, still capped at the full 3.0 internal/300 HUD bar.
 - **A full hunger bar does not stop feeding.** Cap the vampire's hunger at 100%
   (3 points). While the bar is full, the vampire's healing rate is multiplied
-  by 20; below full it returns to normal. Keep draining the target at the same
+  by `20 + (Vampirism skill / 3)`; below full it returns to normal. Keep draining the target at the same
   rate and under the same normal blood-loss rules until the vampire cancels
   with Stop or the target reaches the depleted threshold.
 - **Depletion means the vanilla lethal threshold, not zero blood.** Zero is in
@@ -1153,13 +1171,13 @@ accordingly); no changes to the number of death observer events.
 - **API level:** the scaffolding manifest originally declared API 3. The
   Phase 0 spike build now uses later hooks (including `IModDataPhase`,
   `AddConsoleCommand` and `ITaskOwner`), so the manifest declares API 11 to
-  match the v0.61.0 runtime. Keep the declaration aligned with the surface
+  match the v0.64.0 runtime. Keep the declaration aligned with the surface
   actually used.
 - **Public surface versus runtime internals:** documented mod hooks are the
   first choice. Cloning/filtering, the native title dialog and some medical
   integration reach members beyond the documented mod extension surface
   (publicized runtime internals). Keep those behind narrow adapters and treat
-  them as pinned to 0.61.x, not as a stable public contract.
+  them as pinned to 0.64.x, not as a stable public contract.
 - **Persistence:** with the race id as the marker, no new persisted shape is
   planned, so no `DATA_SCHEMA.md` bump is expected for this design. Active
   feeding is transient. If a future decision adds per-character vampire

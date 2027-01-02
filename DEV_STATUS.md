@@ -7,13 +7,13 @@
 
 - Local Git checkout on `main`; `origin` is the public GitHub repository
   `jacquix/Hemopepsia`.
-- Code mod pinned to Meitou **0.61.0** (`Meitou.References` 0.61.0,
-  `gameVersion >=0.61.0 <0.62.0`, `apiVersion` 11).
-- Current mod release version: **0.3.2** (D49; see
-  `release/Hemopepsia-0.3.2.zip`).
+- Code mod pinned to Meitou **0.64.0** (`Meitou.References` 0.64.0,
+  `gameVersion >=0.64.0 <0.65.0`, `apiVersion` 11).
+- Current mod release version: **0.3.3** (D51; see
+  `release/Hemopepsia-0.3.3.zip`).
 - The shared per-user SDK is `[Meitou shared folder]\dotnet\dotnet.exe`;
-  the shared Meitou v0.61.0 docs snapshot (119 files) is at
-  `[Meitou shared folder]\docs\v0.61.0\`.
+  the shared Meitou v0.64.0 docs snapshot (119 files) is at
+  `[Meitou shared folder]\docs\v0.64.0\`.
 - `HemopepsiaMod` implements `IMod` and `IModDataPhase`. The production code
   implements all planning phases: organic vampire race clones, the shared
   start prompt with a creation-only clone allowlist, skin-tone locking, food
@@ -523,7 +523,7 @@ staged. No history rewrite or secret removal was necessary. Added the
 
 Added a directly downloadable, install-ready build to the repository:
 
-- `release/Hemopepsia-0.3.2.zip` contains one top-level `Hemopepsia/` folder
+- `release/Hemopepsia-0.3.3.zip` contains one top-level `Hemopepsia/` folder
   with the manifest, `.mod` stub, Release `Hemopepsia.Meitou.dll` and
   `Hemopepsia.Core.dll`, `witness_phrases.txt` (five entries) and
   `blood_bag_phrases.txt` (five entries).
@@ -532,9 +532,9 @@ Added a directly downloadable, install-ready build to the repository:
   ready `Hemopepsia/` folder.
 - `scripts/package-release.ps1` builds the solution in Release, checks all
   five required files, and regenerates the version-named archive from the
-  manifest version. After the D49 0.3.2 build the archive is 65,019 bytes;
+  manifest version. After the D51 0.3.3 build the archive is 65,790 bytes;
   its SHA-256 is
-  `9dd3c0d816f917d93070bf553715e045ee78d193c1667e922e0a1ed95b6750e0`.
+  `b388aedfdce5148f75d8d038bb60d68c3ac50cfc9ae7737c1b97041ae827b0eb`.
 - Verification extracted the archive into a clean temporary folder and ran
   `meitou-tools mod-check` against that extracted `Hemopepsia` folder for 120
   ticks: PASS. This checks the actual archive payload rather than only the
@@ -1627,10 +1627,89 @@ PASS for 120 ticks on both the extracted archive and the installed 0.3.2 build.
 Archive contains six files, size 65,019 bytes; SHA-256
 `9dd3c0d816f917d93070bf553715e045ee78d193c1667e922e0a1ed95b6750e0`.
 
+## D50 — adopt Meitou 0.62.0 (mod version remains 0.3.2)
+
+Adopted Meitou **0.62.0** without incrementing the mod version, as required for
+a Meitou update adoption.
+
+- **Pins:** `Hemopepsia.Meitou.csproj` references `Meitou.References` **0.62.0**;
+  `mod/Hemopepsia/meitou.json` has `version` **0.3.2** and
+  `gameVersion >=0.62.0 <0.63.0`; code-mod `apiVersion` remains **11**.
+- **Docs:** synced 119 v0.62.0 docs files from `VlcekM/MeitouClient` tag
+  `v0.62.0` (commit 7a39d317e61727b6fdf2691a9dbf5b6a6654b0cc) into the shared
+  Meitou docs cache. Updated active pin/version references in `AGENTS.md`,
+  `SETUP.md`, `README.md`, `DESIGN.md` and this file; the manifest test expects
+  the new 0.62.x range.
+- **Compatibility:** the existing 0.3.2 source builds against 0.62.0 with zero
+  warnings/errors and needs no compatibility-code changes. No gameplay or
+  persisted-shape changes are part of this adoption.
+- **Archive:** regenerated `release/Hemopepsia-0.3.2.zip` under the unchanged
+  mod version with the 0.62.0-targeted assemblies/manifest. It contains six
+  files and is now 65,021 bytes; SHA-256
+  `bb58b10bfa052ef5c29f4c7927998e6fbbcb2124726a115fa8532c80b20dbbb4`.
+
+**Verification:** 116/116 tests pass; clean Debug/Release builds on Meitou
+0.62.0; 0.62.0 `mod-check` PASS for 120 ticks on both the extracted 0.3.2
+archive and the installed build. The installed copy was updated to the rebuilt
+0.3.2 for Meitou 0.62.0.
+
+## D51 — 0.3.3: Round 4 and Meitou 0.64.0
+
+Adopted Meitou **0.64.0** and implemented the three **Round 4** Wishlist items.
+This commit also carries the previously local-only 0.62.0 adoption (D50).
+
+### Meitou 0.64.0 adoption
+
+- `Hemopepsia.Meitou.csproj` references `Meitou.References` **0.64.0**;
+  manifest `gameVersion` is `>=0.64.0 <0.65.0` with `apiVersion` 11 unchanged.
+  Synced the 119 v0.64.0 docs files from `VlcekM/MeitouClient` tag `v0.64.0`
+  (commit bdd8d1de275fdcff930f630a74c7ffb81e37ed9d) and updated active docs
+  and the manifest-range test. The 0.3.3 source builds on 0.64.0 with zero
+  compatibility-code changes needed for the runtime upgrade.
+
+### Round 4 items
+
+- **Multi-select Shift+Feed:** `VampireUiExtension.MenuVerbs` now collects
+  feed-capable actors with `GetFeedActors`. For Shift (add-to-job-list),
+  it walks every selected character in order, reuses `CanFeed` per actor
+  (which excludes non-vampires, non-player-owned, down/unconscious and other
+  invalid actors), deduplicates ids and queues one permanent `StartFeedCommand`
+  per eligible selected vampire against the right-clicked target. Non-vampires
+  are therefore skipped while every eligible selected vampire receives its job.
+  A plain click still queues only the lead's one-shot Feed; Turn remains
+  lead-based. The row's action re-evaluates the current selection at click.
+- **Job-list Feed anytime conditions:** a permanent UI Feed job now runs only
+  while its actor needs healing/feeding. `VampireFeedPolicy.ShouldRunPermanentFeed`
+  and the runtime `NeedsPermanentFeed` check return true when **any body part
+  has `HealthPart.Fraction < 1` (below 100% health), Blood is below 100% of
+  its capacity, or internal Hunger is below 2.5 (HUD 250)**. `FeedJobCanRun`
+  rejects the job otherwise and stops a running feed/approach with
+  `no-longer-needs-feed` when the condition turns false; the visible job row
+  remains user-owned. Manual one-shot and automatic feeding are not gated by
+  this condition. The general "any part OR blood OR hunger" union was used so
+  a damaged part alone still triggers the healing feed.
+- **Skill-scaled full-Hunger healing:** `VampireFeedingRules.HealRateMultiplier`
+  now takes the live Vampirism skill level and applies
+  **`20 + (Vampirism skill / 3)`** while actual Hunger is full (3.0); below
+  full it stays 1. At skill 0/30/100 the multiplier is 20/30/53.3333. Invalid
+  or negative skill contributes zero extra. `VampirismSystem` now caches each
+  character's applied heal multiplier in a dictionary and rewrites the
+  `BodyNumber.HealRate` Multiply modifier whenever either Hunger or skill
+  changes, removing it when no longer full. Tests cover the formula, skill
+  changes' pure values and the permanent-job condition threshold/union.
+
+**Verification:** clean Debug/Release builds on Meitou 0.64.0, **125/125
+tests**, and 0.64.0 `mod-check` PASS for 120 ticks on both the extracted
+archive and installed 0.3.3 build. Archive contains six files, size 65,790
+bytes; SHA-256
+`b388aedfdce5148f75d8d038bb60d68c3ac50cfc9ae7737c1b97041ae827b0eb`.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2027-01-02 | **D51 — 0.3.3 Round 4 + Meitou 0.64.0.** Adopted 0.64.0 references/range (API 11), synced docs; this commit also includes the prior local 0.62.0 adoption. Shift+Feed adds the permanent job to every eligible selected vampire (non-vampires skipped). Permanent job-list Feed now runs only while any body part or Blood is below 100%, or Hunger below 250 HUD, and stops when no longer needed. Full-Hunger heal multiplier is 20 + Vampirism skill/3 and updates with skill changes. 125/125 tests, 0.64.0 archive/installed mod-check PASS. |
+| 2027-01-01 | **D50 — adopt Meitou 0.62.0.** Updated `Meitou.References` to 0.62.0, manifest `gameVersion >=0.62.0 <0.63.0` (API 11 unchanged), synced 119 v0.62.0 docs, updated pins/manifest test and current docs. Mod version remains 0.3.2 per adoption exception; no compatibility/gameplay code changes. Rebuilt/replaced 0.3.2 archive (65,021 bytes; SHA-256 `bb58b10b...`); 116/116 tests, 0.62.0 archive/installed mod-check PASS, deployed. |
 | 2027-01-01 | **D49 — 0.3.2 Additional Items #3 + Meitou 0.61.0.** Adopted 0.61.0 references/manifest range `>=0.61.0 <0.62.0` (API 11), synced docs and pins. Auto-feeding now chooses the viable target with the highest remaining blood pool within range (ties nearer then lower slot; blood bags included). Feeding drains at a fixed 5 blood points/s, removing capacity scaling, while keeping 1 blood point = 1 HUD Hunger. 116/116 tests; live auto selection and rate checks; 0.61.0 archive/installed mod-check PASS. |
 | 2026-12-31 | **D48 — 0.3.1 top-priority Feed exclusions.** Organic, non-friendly, non-player-owned is now the leading gate in `VampireFeedPolicy`; friendly/player/non-organic caged prisoners cannot be blood bags. UI unconditionally rejects `target.IsPlayer` and non-organics. Updated owned-cage tests plus new combined top-priority test (113/113); 0.60.0 archive/installed mod-check PASS. |
 | 2026-12-31 | **D47 — 0.3.0 Additional Items #2.** Added Gas weather immunity to all six cloned vampire races (no separate air meter exists); patched HUD State text to show effective Sun Exposure percentage without timer and hunger-tiered Vampirism 100/50/0% without description; changed Feeding to absolute 1 target-blood point = 1 HUD Hunger point (larger pools restore more). 112/112 tests, HUD screenshot/race diagnostic verified, 0.60.0 archive/installed mod-check PASS. Commit also includes local 0.2.1/D46 changes. |

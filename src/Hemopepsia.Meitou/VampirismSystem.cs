@@ -50,7 +50,7 @@ internal sealed class VampirismSystem : ITickSystem, IWorldReady, IModSaveData, 
     private static StatusEffect? _effect;
 
     private readonly Dictionary<CharacterId, float> _appliedScale = new();
-    private readonly HashSet<CharacterId> _fullHungerHeal = new();
+    private readonly Dictionary<CharacterId, float> _fullHungerHeal = new();
     private readonly Dictionary<ulong, HashSet<ulong>> _rewardedVictims = new();
     private int _awarded;
     private int _duplicateVictims;
@@ -236,7 +236,7 @@ internal sealed class VampirismSystem : ITickSystem, IWorldReady, IModSaveData, 
             CharacterStats? stats = cold.Stats;
             float level = stats is null ? 0f : skill.Level(stats);
             float desired = VampirismRules.BonusScale(level, medical.Hunger);
-            UpdateFullHungerHeal(world, id, medical);
+            UpdateFullHungerHeal(world, id, medical, level);
             if (_appliedScale.TryGetValue(id, out float previous) && previous == desired)
             {
                 continue;
@@ -264,11 +264,11 @@ internal sealed class VampirismSystem : ITickSystem, IWorldReady, IModSaveData, 
         }
     }
 
-    private void UpdateFullHungerHeal(World world, CharacterId id, MedicalState medical)
+    private void UpdateFullHungerHeal(World world, CharacterId id, MedicalState medical, float vampirismSkill)
     {
-        float multiplier = VampireFeedingRules.HealRateMultiplier(medical.Hunger);
+        float multiplier = VampireFeedingRules.HealRateMultiplier(medical.Hunger, vampirismSkill);
         bool full = multiplier > 1.0f;
-        if (full == _fullHungerHeal.Contains(id))
+        if (_fullHungerHeal.TryGetValue(id, out float previous) && previous == multiplier)
         {
             return;
         }
@@ -282,12 +282,11 @@ internal sealed class VampirismSystem : ITickSystem, IWorldReady, IModSaveData, 
                 ModifierOp.Multiply,
                 multiplier,
                 priority: 0);
-            _fullHungerHeal.Add(id);
+            _fullHungerHeal[id] = multiplier;
         }
-        else
+        else if (_fullHungerHeal.Remove(id))
         {
             modifiers.RemoveAll(FullHungerHealModifierKey);
-            _fullHungerHeal.Remove(id);
         }
     }
 

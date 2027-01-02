@@ -160,6 +160,24 @@ public sealed class VampireFeedPolicyTests
             200.0, 4f, 8, 200.0, 4f, 2));
     }
 
+    [Theory]
+    [InlineData(2.499f, false, false, true)]
+    [InlineData(2.5f, false, false, false)]
+    [InlineData(3f, true, false, true)]
+    [InlineData(3f, false, true, true)]
+    [InlineData(3f, true, true, true)]
+    [InlineData(float.NaN, false, false, false)]
+    public void PermanentFeedRunsWhileAnyBodyPartOrBloodIsNotFullOrHungerBelow250(
+        float hunger,
+        bool anyBodyPartBelowFull,
+        bool bloodBelowFull,
+        bool expected)
+    {
+        Assert.Equal(
+            expected,
+            VampireFeedPolicy.ShouldRunPermanentFeed(hunger, anyBodyPartBelowFull, bloodBelowFull));
+    }
+
     private static bool Eligible(
         bool isDead,
         bool organic = true,

@@ -11,7 +11,8 @@ public static class VampireFeedingRules
     public const double BloodPointsPerSecond = 5.0;
     public const double ReferenceFullDrainSeconds = ReferenceBloodPool * 2.0 / BloodPointsPerSecond;
     public const float MaxHunger = 3.0f;
-    public const float FullHungerHealMultiplier = 20.0f;
+    public const float BaseFullHungerHealMultiplier = 20.0f;
+    public const float FullHungerHealSkillDivisor = 3.0f;
     public const float HungerPerBloodPoint = 0.01f;
 
     public static double BloodPoolSpan(double bloodCapacity) => bloodCapacity * 2.0;
@@ -41,6 +42,18 @@ public static class VampireFeedingRules
 
     public static bool IsFullHunger(float hunger) => hunger >= MaxHunger;
 
-    public static float HealRateMultiplier(float hunger) =>
-        IsFullHunger(hunger) ? FullHungerHealMultiplier : 1.0f;
+    /// <summary>
+    /// Feeding while full restores at 20 + (Vampirism skill / 3) times the
+    /// native healing rate. A missing or invalid skill contributes zero.
+    /// </summary>
+    public static float HealRateMultiplier(float hunger, float vampirismSkill)
+    {
+        if (!IsFullHunger(hunger))
+        {
+            return 1.0f;
+        }
+
+        float skill = float.IsFinite(vampirismSkill) ? MathF.Max(0f, vampirismSkill) : 0f;
+        return BaseFullHungerHealMultiplier + skill / FullHungerHealSkillDivisor;
+    }
 }

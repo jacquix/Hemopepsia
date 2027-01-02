@@ -11,8 +11,23 @@ public static class VampireFeedPolicy
     /// <summary>How far from the inactive vampire automatic feeding looks for a legal target.</summary>
     public const float AutomaticFeedSearchRadius = 100f;
 
+    /// <summary>Internal Hunger threshold (250 HUD) for a permanent Feed job.</summary>
+    public const float PermanentFeedBelowHunger = 2.5f;
+
     public static bool ShouldSeekAutomaticFeed(float hunger) =>
         float.IsFinite(hunger) && hunger < AutomaticFeedBelowHunger;
+
+    /// <summary>
+    /// A user-owned job-list Feed entry feeds whenever any body part is below
+    /// full health, blood is below full, or HUD Hunger is below 250.
+    /// </summary>
+    public static bool ShouldRunPermanentFeed(
+        float hunger,
+        bool anyBodyPartBelowFull,
+        bool bloodBelowFull) =>
+        anyBodyPartBelowFull
+        || bloodBelowFull
+        || (float.IsFinite(hunger) && hunger < PermanentFeedBelowHunger);
 
     /// <summary>
     /// Automatic feeding ranks all viable targets by the blood still available

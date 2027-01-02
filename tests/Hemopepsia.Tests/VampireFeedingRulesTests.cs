@@ -62,12 +62,24 @@ public sealed class VampireFeedingRulesTests
     }
 
     [Theory]
-    [InlineData(0f, 1f)]
-    [InlineData(2.99f, 1f)]
-    [InlineData(3f, 20f)]
-    [InlineData(3.5f, 20f)]
-    public void OnlyAFullHungerBarGivesTheTwentyfoldHealingRate(float hunger, float expected)
+    [InlineData(0f, 100f, 1f)]
+    [InlineData(2.99f, 100f, 1f)]
+    [InlineData(3f, 0f, 20f)]
+    [InlineData(3f, 30f, 30f)]
+    [InlineData(3f, 90f, 50f)]
+    [InlineData(3.5f, 100f, 53.333332f)]
+    public void FullHungerHealRateIsTwentyPlusVampirismSkillDividedByThree(
+        float hunger,
+        float vampirismSkill,
+        float expected)
     {
-        Assert.Equal(expected, VampireFeedingRules.HealRateMultiplier(hunger));
+        Assert.Equal(expected, VampireFeedingRules.HealRateMultiplier(hunger, vampirismSkill), 5);
+    }
+
+    [Fact]
+    public void InvalidOrNegativeVampirismSkillDoesNotLowerTheBaseFullHungerMultiplier()
+    {
+        Assert.Equal(20f, VampireFeedingRules.HealRateMultiplier(3f, float.NaN));
+        Assert.Equal(20f, VampireFeedingRules.HealRateMultiplier(3f, -30f));
     }
 }

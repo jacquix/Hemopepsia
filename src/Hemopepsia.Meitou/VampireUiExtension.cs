@@ -76,11 +76,15 @@ internal sealed class VampireUiExtension : IUiExtension
         CharacterId actorId = actor.Id;
         CharacterId targetId = target.Id;
         var verbs = new List<UiMenuVerb>();
-        if (CanFeed(actor, target, VampireUiCache.Snapshot, out bool needsKidnapRoll))
+        if (VampireUiCache.Snapshot is { } snapshot
+            && GetFeedActors(context, target, snapshot).Count > 0)
         {
-            string caption = VampireFeedPolicy.CaptionWithChance(needsKidnapRoll, target.KidnapChance);
-            verbs.Add(new UiMenuVerb(caption, () => context.Enqueue(
-                new StartFeedCommand(actorId, targetId, needsKidnapRoll, context.Shift) { Tick = context.Tick })));
+            List<(CharacterId Actor, bool NeedsKidnapRoll)> feedActors =
+                GetFeedActors(context, target, snapshot);
+            string caption = VampireFeedPolicy.CaptionWithChance(
+                feedActors[0].NeedsKidnapRoll,
+                target.KidnapChance);
+            verbs.Add(new UiMenuVerb(caption, () => EnqueueFeed(context, targetId)));
         }
         TurnEvaluation turn = EvaluateTurn(actor, target);
         if (turn.Offered)
@@ -115,16 +119,80 @@ internal sealed class VampireUiExtension : IUiExtension
         // The lead is the last selected character. The target's KidnapChance
         // is computed against that lead, and Feed's roll uses this same actor.
         CharacterId lead = context.Selected[context.Selected.Count - 1];
+        return TryFindCharacter(snapshot, lead, out actor);
+    }
+
+    private static bool TryFindCharacter(
+        WorldSnapshot snapshot,
+        CharacterId id,
+        out CharacterSnapshot? character)
+    {
+        character = null;
         foreach (CharacterSnapshot candidate in snapshot.Characters)
         {
-            if (candidate.Id.Equals(lead))
+            if (candidate.Id.Equals(id))
             {
-                actor = candidate;
-                break;
+                character = candidate;
+                return true;
             }
         }
 
-        return actor is not null;
+        return false;
+    }
+
+    private static List<(CharacterId Actor, bool NeedsKidnapRoll)> GetFeedActors(
+        UiMenuContext context,
+        CharacterSnapshot target,
+        WorldSnapshot snapshot)
+    {
+        var actors = new List<(CharacterId Actor, bool NeedsKidnapRoll)>();
+        if (context.Selected.Count == 0)
+        {
+            return actors;
+        }
+
+        if (!context.Shift)
+        {
+            CharacterId lead = context.Selected[context.Selected.Count - 1];
+            if (TryFindCharacter(snapshot, lead, out CharacterSnapshot? leadSnapshot)
+                && leadSnapshot is not null
+                && CanFeed(leadSnapshot, target, snapshot, out bool leadNeedsRoll))
+            {
+                actors.Add((lead, leadNeedsRoll));
+            }
+            return actors;
+        }
+
+        var seen = new HashSet<CharacterId>();
+        foreach (CharacterId selectedId in context.Selected)
+        {
+            if (!seen.Add(selectedId)
+                || selectedId.Equals(target.Id)
+                || !TryFindCharacter(snapshot, selectedId, out CharacterSnapshot? selected)
+                || selected is null
+                || !CanFeed(selected, target, snapshot, out bool needsRoll))
+            {
+                continue;
+            }
+            actors.Add((selectedId, needsRoll));
+        }
+        return actors;
+    }
+
+    private static void EnqueueFeed(UiMenuContext context, CharacterId targetId)
+    {
+        if (VampireUiCache.Snapshot is not { } snapshot
+            || !TryFindCharacter(snapshot, targetId, out CharacterSnapshot? target)
+            || target is null)
+        {
+            return;
+        }
+
+        foreach ((CharacterId actor, bool needsKidnapRoll) in GetFeedActors(context, target, snapshot))
+        {
+            context.Enqueue(
+                new StartFeedCommand(actor, targetId, needsKidnapRoll, context.Shift) { Tick = context.Tick });
+        }
     }
 
     private static bool CanFeed(
