@@ -46,7 +46,7 @@ there.
 
 ## Installable archive
 
-[`release/Hemopepsia-0.3.4.zip`](release/Hemopepsia-0.3.4.zip) is a ready-to-install
+[`release/Hemopepsia-0.3.5.zip`](release/Hemopepsia-0.3.5.zip) is a ready-to-install
 package. Extract it into `[Kenshi installation folder]\mods` (or the Meitou
 mods root chosen for the install), then enable **Hemopepsia** in the launcher.
 The archive contains one top-level `Hemopepsia/` folder with:
@@ -93,8 +93,9 @@ pwsh ./scripts/package-release.ps1
   (while keeping the native BloodLoss cause for game logic), and user-owned
   permanent Feed jobs added only by Shift+Feed. With several characters
   selected, Shift+Feed gives the job to every eligible selected vampire and
-  skips non-vampires. A job-list Feed entry runs while any body part or Blood
-  is below 100%, or Hunger is below 250 HUD. If its bound target has vanished
+  skips non-vampires. A job-list Feed entry runs while any body part is below
+  100% health, or Hunger is below 250 HUD; its own Blood level is not a
+  permanent-feed trigger. If its bound target has vanished
   or is no longer feedable, the job retargets to the best available valid
   target using the same auto-feed chooser; the visible row is never removed
   by the mod. Inactive player-faction

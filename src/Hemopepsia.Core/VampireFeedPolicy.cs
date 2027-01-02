@@ -19,14 +19,13 @@ public static class VampireFeedPolicy
 
     /// <summary>
     /// A user-owned job-list Feed entry feeds whenever any body part is below
-    /// full health, blood is below full, or HUD Hunger is below 250.
+    /// full health, or HUD Hunger is below 250. Its own Blood level is not a
+    /// trigger.
     /// </summary>
     public static bool ShouldRunPermanentFeed(
         float hunger,
-        bool anyBodyPartBelowFull,
-        bool bloodBelowFull) =>
+        bool anyBodyPartBelowFull) =>
         anyBodyPartBelowFull
-        || bloodBelowFull
         || (float.IsFinite(hunger) && hunger < PermanentFeedBelowHunger);
 
     /// <summary>

@@ -32,9 +32,11 @@
 > **D51 / Meitou 0.64.0 + Round 4:** adopted Meitou 0.64.0/API 11 and
 > version 0.3.3. Shift+Feed now assigns the permanent job to every eligible
 > selected vampire (non-vampires excluded). A permanent Feed job runs only
-> while any body part or Blood is below 100%, or HUD Hunger is below 250.
+> while any body part is below 100%, or HUD Hunger is below 250.
 > Full-Hunger healing is `20 + (Vampirism skill / 3)` and refreshes when skill
 > or Hunger changes.
+> **D53 / 0.3.5:** removed the vampire's own Blood-below-100% condition from
+> permanent job-list feeding; only body-part health and Hunger below 250 remain.
 > **Death-cause note (implemented 0.1.4, D37):** see "Lethal-feed death
 > cause: native enum versus a custom 'Fatal vampire bite'" below. The game's
 > `DeathCause` is a closed enum; the implemented overlay keeps the native
@@ -304,8 +306,9 @@ agree with the game's existing Kidnap and medical paths.
     eligible player-owned Hemopepsia vampire; non-vampires and other invalid
     selected characters are skipped. `CanFeed` is re-evaluated per actor.
   - A permanent Feed job runs only while its vampire needs it: **any body part
-    is below 100% health, its Blood is below full capacity, or its HUD Hunger
-    is below 250** (internal 2.5). It starts when any condition is true and
+    is below 100% health, or its HUD Hunger is below 250** (internal 2.5).
+    The vampire's own Blood level is not a permanent-feed trigger (removed in
+    0.3.5). It starts when any condition is true and
     stops with `no-longer-needs-feed` once all are false; the visible row stays
     for the user. Manual one-shot and automatic feeding are not gated by this
     condition.

@@ -161,21 +161,19 @@ public sealed class VampireFeedPolicyTests
     }
 
     [Theory]
-    [InlineData(2.499f, false, false, true)]
-    [InlineData(2.5f, false, false, false)]
-    [InlineData(3f, true, false, true)]
-    [InlineData(3f, false, true, true)]
-    [InlineData(3f, true, true, true)]
-    [InlineData(float.NaN, false, false, false)]
-    public void PermanentFeedRunsWhileAnyBodyPartOrBloodIsNotFullOrHungerBelow250(
+    [InlineData(2.499f, false, true)]
+    [InlineData(2.5f, false, false)]
+    [InlineData(3f, true, true)]
+    [InlineData(3f, false, false)]
+    [InlineData(float.NaN, false, false)]
+    public void PermanentFeedRunsWhileAnyBodyPartIsNotFullOrHungerBelow250(
         float hunger,
         bool anyBodyPartBelowFull,
-        bool bloodBelowFull,
         bool expected)
     {
         Assert.Equal(
             expected,
-            VampireFeedPolicy.ShouldRunPermanentFeed(hunger, anyBodyPartBelowFull, bloodBelowFull));
+            VampireFeedPolicy.ShouldRunPermanentFeed(hunger, anyBodyPartBelowFull));
     }
 
     private static bool Eligible(

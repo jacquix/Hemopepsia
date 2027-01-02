@@ -328,7 +328,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         && !actorMedical.Incapacitated
         && VampireRaceCatalog.IsVampire(actor.Race);
 
-    private static bool NeedsPermanentFeed(CharacterCold actor, MedicalState medical)
+    private static bool NeedsPermanentFeed(MedicalState medical)
     {
         bool anyBodyPartBelowFull = false;
         foreach (HealthPart part in medical.PartSpan)
@@ -340,12 +340,9 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             }
         }
 
-        float capacity = BloodCapacity(actor, medical);
-        bool bloodBelowFull = capacity > 0f && medical.Blood < capacity;
         return VampireFeedPolicy.ShouldRunPermanentFeed(
             medical.Hunger,
-            anyBodyPartBelowFull,
-            bloodBelowFull);
+            anyBodyPartBelowFull);
     }
 
     private void RemoveOneShot(World world, CharacterId actorId)
@@ -731,7 +728,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
         {
             if (cold.Medical is not { } runningMedical
                 || !IsActorFeedable(cold, runningMedical)
-                || !NeedsPermanentFeed(cold, runningMedical))
+                || !NeedsPermanentFeed(runningMedical))
             {
                 Finish(world, slot, "no-longer-needs-feed");
                 _lastJobDecision = FormattableString.Invariant($"actor={actorId};no longer needs feeding;target={targetId}");
@@ -760,7 +757,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             return DecisionCheck.No("actor cannot feed now");
         }
 
-        if (!NeedsPermanentFeed(cold, cold.Medical!))
+        if (!NeedsPermanentFeed(cold.Medical!))
         {
             _lastJobDecision = FormattableString.Invariant($"actor={actorId};does not need feeding;target={targetId}");
             return DecisionCheck.No("actor does not need feeding");
@@ -1188,7 +1185,7 @@ internal sealed class VampireFeedSystem : ITickSystem, ITaskOwner, IWorldReady, 
             return;
         }
 
-        if (!feed.OneShot && !NeedsPermanentFeed(actor, actorMedical))
+        if (!feed.OneShot && !NeedsPermanentFeed(actorMedical))
         {
             Finish(world, actorSlot, "no-longer-needs-feed");
             return;

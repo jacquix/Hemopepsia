@@ -9,8 +9,8 @@
   `jacquix/Hemopepsia`.
 - Code mod pinned to Meitou **0.64.0** (`Meitou.References` 0.64.0,
   `gameVersion >=0.64.0 <0.65.0`, `apiVersion` 11).
-- Current mod release version: **0.3.4** (D52; see
-  `release/Hemopepsia-0.3.4.zip`).
+- Current mod release version: **0.3.5** (D53; see
+  `release/Hemopepsia-0.3.5.zip`).
 - The shared per-user SDK is `[Meitou shared folder]\dotnet\dotnet.exe`;
   the shared Meitou v0.64.0 docs snapshot (119 files) is at
   `[Meitou shared folder]\docs\v0.64.0\`.
@@ -523,7 +523,7 @@ staged. No history rewrite or secret removal was necessary. Added the
 
 Added a directly downloadable, install-ready build to the repository:
 
-- `release/Hemopepsia-0.3.4.zip` contains one top-level `Hemopepsia/` folder
+- `release/Hemopepsia-0.3.5.zip` contains one top-level `Hemopepsia/` folder
   with the manifest, `.mod` stub, Release `Hemopepsia.Meitou.dll` and
   `Hemopepsia.Core.dll`, `witness_phrases.txt` (five entries) and
   `blood_bag_phrases.txt` (five entries).
@@ -532,9 +532,9 @@ Added a directly downloadable, install-ready build to the repository:
   ready `Hemopepsia/` folder.
 - `scripts/package-release.ps1` builds the solution in Release, checks all
   five required files, and regenerates the version-named archive from the
-  manifest version. After the D52 0.3.4 build the archive is 66,452 bytes;
+  manifest version. After the D53 0.3.5 build the archive is 66,409 bytes;
   its SHA-256 is
-  `c78e68ae0403c1e414c9f05f6a31c11114894ffc72e7cbaa4faf9732e8bc3cc9`.
+  `8fba68ea1abfb5099b52e78770b956809513a21e7ca726d1932cb3b281944782`.
 - Verification extracted the archive into a clean temporary folder and ran
   `meitou-tools mod-check` against that extracted `Hemopepsia` folder for 120
   ticks: PASS. This checks the actual archive payload rather than only the
@@ -1753,10 +1753,33 @@ and 0.64.0 `mod-check` PASS for both the extracted and installed 0.3.4 build.
 Archive contains six files, size 66,452 bytes; SHA-256
 `c78e68ae0403c1e414c9f05f6a31c11114894ffc72e7cbaa4faf9732e8bc3cc9`.
 
+## D53 — 0.3.5: remove Blood trigger from permanent Feed jobs
+
+Requested change: a job-list Feed entry must no longer trigger merely because
+the vampire's own Blood pool is below 100%.
+
+- `VampireFeedPolicy.ShouldRunPermanentFeed` now accepts only `hunger` and
+  `anyBodyPartBelowFull`. It returns true when any body part's
+  `HealthPart.Fraction < 1`, or internal Hunger is below 2.5 (HUD 250).
+- `VampireFeedSystem.NeedsPermanentFeed` no longer reads actor Blood capacity
+  or `MedicalState.Blood` and takes only the actor's `MedicalState`; all three
+  call sites (running job, job start, in-feed continuation) were updated.
+  Low Blood alone now leaves a permanent Feed job idle. Manual one-shot and
+  automatic feeding are unchanged.
+- Updated the policy theory to remove the Blood argument/case (now **124/124
+  tests**), README, DESIGN and current status notes. Historical D51/D52 entries
+  retain the earlier condition as history.
+
+**Verification:** clean Debug/Release builds on Meitou 0.64.0; 0.64.0
+`mod-check` PASS for 120 ticks on both extracted archive and installed 0.3.5.
+Archive contains six files, size 66,409 bytes; SHA-256
+`8fba68ea1abfb5099b52e78770b956809513a21e7ca726d1932cb3b281944782`.
+
 ## Changelog
 
 | Date | Change |
 | --- | --- |
+| 2027-01-02 | **D53 — 0.3.5 remove actor Blood trigger from permanent Feed jobs.** `ShouldRunPermanentFeed` now only checks any body part below 100% or Hunger below 250 HUD; actor Blood is no longer read. Updated tests/docs; 124/124 tests, 0.64.0 archive/installed mod-check PASS. |
 | 2027-01-02 | **D52 — 0.3.4 permanent Feed missing-target retarget fix.** Diagnosed the reported quicksave: the shared saved Feed target vanished before save, leaving 13 visible Feed rows with no target/intents while hunger was 2.297 and blood 97.69%. FeedJobCanRun now retargets missing/invalid permanent targets to the best available automatic-legal candidate (blood bags included), rewrites the row and intent, and keeps user-owned rows. Added job decision/restore/selected-target diagnostics. Verified on the exact quicksave: targetless rows now assign c:47.0 and enter Feeding; 125/125 tests and 0.64.0 archive/installed mod-check PASS. |
 | 2027-01-02 | **D51 — 0.3.3 Round 4 + Meitou 0.64.0.** Adopted 0.64.0 references/range (API 11), synced docs; this commit also includes the prior local 0.62.0 adoption. Shift+Feed adds the permanent job to every eligible selected vampire (non-vampires skipped). Permanent job-list Feed now runs only while any body part or Blood is below 100%, or Hunger below 250 HUD, and stops when no longer needed. Full-Hunger heal multiplier is 20 + Vampirism skill/3 and updates with skill changes. 125/125 tests, 0.64.0 archive/installed mod-check PASS. |
 | 2027-01-01 | **D50 — adopt Meitou 0.62.0.** Updated `Meitou.References` to 0.62.0, manifest `gameVersion >=0.62.0 <0.63.0` (API 11 unchanged), synced 119 v0.62.0 docs, updated pins/manifest test and current docs. Mod version remains 0.3.2 per adoption exception; no compatibility/gameplay code changes. Rebuilt/replaced 0.3.2 archive (65,021 bytes; SHA-256 `bb58b10b...`); 116/116 tests, 0.62.0 archive/installed mod-check PASS, deployed. |
